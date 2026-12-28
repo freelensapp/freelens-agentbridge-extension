@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] Deployment rows and details toolbars show **Ask AgentBridge** and open the same dialog with target `About Deployment <namespace>/<name>` and the default prompt: “Investigate Deployment <namespace>/<name> in the current cluster. Check its rollout status, ReplicaSets, Pods, and recent events, then explain any problems and next steps.”
+- [ ] Deployment rows and details toolbars show **Ask AgentBridge** and open the same dialog with target `About Deployment <namespace>/<name>` and the default prompt: “Investigate Deployment &lt;namespace&gt;/&lt;name&gt; in the current cluster. Check its rollout status, ReplicaSets, Pods, and recent events, then explain any problems and next steps.”
 - [ ] Event rows and details toolbars show **Ask AgentBridge** when the event has a non-blank message and an involved object with a non-empty kind and name.
 - [ ] An Event dialog targets the involved object (kind and qualified name, omitting the namespace separator for cluster-scoped objects) and its default prompt names that object, includes the event's reason and message, and omits the reason separator cleanly when the reason is empty.
 - [ ] An Event without a usable involved object or message renders no Ask AgentBridge item rather than an empty action.
