@@ -31,6 +31,16 @@ One launch of a provider's CLI in a workspace, inside a Freelens terminal tab.
 Closing the tab ends the session; the workspace remains.
 _Avoid_: workspace, terminal, run
 
+**Ask AgentBridge**:
+The resource action that opens the starter-prompt dialog for a Pod,
+Deployment, or Event.
+_Avoid_: Ask the agent, Ask AI
+
+**Starter prompt**:
+The editable text precomposed for an Ask AgentBridge target. It is the first
+message of the session the user starts.
+_Avoid_: precompiled prompt, pre-filled prompt, question, instruction
+
 ## Workspace contents
 
 **Seeded file**:
