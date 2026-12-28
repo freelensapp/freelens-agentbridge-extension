@@ -7,7 +7,7 @@
 **Status:** ready-for-agent
 
 - [ ] Pod rows and Pod details toolbars show an **Ask AgentBridge** menu item with the AgentBridge terminal icon and an accessible tooltip in the toolbar.
-- [ ] Choosing it opens a modal dialog showing `About Pod <namespace>/<name>`, the selected provider's readiness, and an editable **Prompt** field prefilled with: “Investigate Pod <namespace>/<name> in the current cluster. Check its status, recent events, and container logs, then explain the likely cause and next steps.”
+- [ ] Choosing it opens a modal dialog showing `About Pod <namespace>/<name>`, the selected provider's readiness, and an editable **Prompt** field prefilled with: “Investigate Pod &lt;namespace&gt;/&lt;name&gt; in the current cluster. Check its status, recent events, and container logs, then explain the likely cause and next steps.”
 - [ ] The default contains only the Pod's identity, not live status, manifest, events, or logs; editing does not change the default; reopening the dialog starts from the default again.
 - [ ] Start is disabled while the prompt is empty or whitespace, while the provider is being checked, when no provider is selected, when the CLI is missing, or when the version check errors.
 - [ ] Unready states explain the status and offer **Open AgentBridge**, which closes the dialog and navigates to the AgentBridge page; it never chooses or installs a provider automatically.
