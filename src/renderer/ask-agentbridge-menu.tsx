@@ -21,6 +21,32 @@ export function podAskSubject(object: Renderer.K8sApi.Pod): AskSubject {
   };
 }
 
+export function deploymentAskSubject(object: Renderer.K8sApi.Deployment): AskSubject {
+  return {
+    kind: "Deployment",
+    object: {
+      kind: object.kind,
+      namespace: object.metadata.namespace,
+      name: object.metadata.name,
+    },
+  };
+}
+
+export function eventAskSubject(event: Renderer.K8sApi.KubeEvent): AskSubject {
+  return {
+    kind: "Event",
+    object: {
+      kind: event.involvedObject?.kind ?? "",
+      namespace: event.involvedObject?.namespace,
+      name: event.involvedObject?.name ?? "",
+    },
+    event: {
+      reason: event.reason,
+      message: event.message ?? "",
+    },
+  };
+}
+
 /** The "Ask AgentBridge" item in the menu of an object, an icon in the toolbar of its details. */
 export function createAskMenuItem<K extends KubeObject>(subjectOf: (object: K) => AskSubject) {
   return function AskAgentBridgeMenuItem({ object, toolbar }: Common.Types.KubeObjectMenuItemProps<K>) {

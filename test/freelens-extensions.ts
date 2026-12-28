@@ -96,6 +96,16 @@ class Pod {
   static apiBase = "/api/v1/pods";
 }
 
+class Deployment {
+  static kind = "Deployment";
+  static apiBase = "/apis/apps/v1/deployments";
+}
+
+class KubeEvent {
+  static kind = "Event";
+  static apiBase = "/api/v1/events";
+}
+
 function apiVersionFromApiBase(apiBase: string | undefined): string | undefined {
   if (!apiBase) return undefined;
 
@@ -138,6 +148,8 @@ export const Renderer = {
   },
   K8sApi: {
     Pod,
+    Deployment,
+    KubeEvent,
     menuItemFor,
   },
   Component: {

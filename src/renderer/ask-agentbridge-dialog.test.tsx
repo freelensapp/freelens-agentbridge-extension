@@ -17,6 +17,15 @@ vi.mock("./launch-session", () => ({ launchProviderSession: launchMock }));
 
 const POD_TARGET = askTarget({ kind: "Pod", object: { kind: "Pod", namespace: "shop", name: "checkout" } })!;
 const OTHER_TARGET = askTarget({ kind: "Pod", object: { kind: "Pod", namespace: "shop", name: "payments" } })!;
+const DEPLOYMENT_TARGET = askTarget({
+  kind: "Deployment",
+  object: { kind: "Deployment", namespace: "shop", name: "checkout" },
+})!;
+const EVENT_TARGET = askTarget({
+  kind: "Event",
+  object: { kind: "Pod", namespace: "shop", name: "checkout" },
+  event: { reason: "BackOff", message: "Back-off restarting failed container" },
+})!;
 
 const POD_PROMPT =
   "Investigate Pod shop/checkout in the current cluster. Check its status, recent events, and container logs, then explain the likely cause and next steps.";
@@ -340,6 +349,40 @@ describe("AskAgentBridgeDialog", () => {
       "Could not start the Claude Code session: no terminal",
     );
     expect(launchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts Deployment and Event targets through the same launch flow", async () => {
+    mockReady();
+    renderDialog();
+
+    await openTarget(DEPLOYMENT_TARGET);
+    await screen.findByText("Claude Code v2.1.0");
+    expect(screen.getByText("About Deployment shop/checkout")).toBeDefined();
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Prompt").value).toBe(DEPLOYMENT_TARGET.defaultPrompt);
+
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await flushPromises();
+
+    expect(launchMock).toHaveBeenCalledTimes(1);
+    expect(launchMock.mock.calls[0][1]).toMatchObject({
+      title: "Claude Code · Deployment shop/checkout",
+      initialPrompt: DEPLOYMENT_TARGET.defaultPrompt,
+    });
+
+    launchMock.mockClear();
+    await openTarget(EVENT_TARGET);
+    await screen.findByText("Claude Code v2.1.0");
+    expect(screen.getByText("About Pod shop/checkout")).toBeDefined();
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Prompt").value).toBe(EVENT_TARGET.defaultPrompt);
+
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await flushPromises();
+
+    expect(launchMock).toHaveBeenCalledTimes(1);
+    expect(launchMock.mock.calls[0][1]).toMatchObject({
+      title: "Claude Code · Pod shop/checkout",
+      initialPrompt: EVENT_TARGET.defaultPrompt,
+    });
   });
 
   it("ignores stale provider checks after the dialog target changes", async () => {
