@@ -28,11 +28,11 @@
 - `src/main/scaffolds/`
   - Provider-native instruction, permission, command, and skill templates seeded into new workspaces. Data, not source: excluded from the main TypeScript program and from knip.
 - `src/renderer/index.tsx`
-  - Renderer entry point; creates the renderer `Ipc` in `onActivate`, and registers the cluster page (wrapped by `withPageErrorBoundary`), sidebar menu, and app preferences.
+  - Renderer entry point; creates the renderer `Ipc` in `onActivate` and closes any open Ask AgentBridge dialog in `onDeactivate`; registers the cluster page (wrapped by `withPageErrorBoundary`), sidebar menu, Ask AgentBridge resource menu items (wrapped by `withMenuItemErrorBoundary`), the cluster-frame Ask dialog (wrapped by `withClusterFrameErrorBoundary`), and app preferences.
 - `src/renderer/ipc.ts`
   - `Renderer.Ipc` subclass and the typed `invoke` (`IpcInvoke`) every renderer module uses to reach main; the one place the host's `Promise<any>` is trusted to match the contract.
 - `src/renderer/components/`
-  - Error boundary and error page from the extension template; a render error replaces the cluster page, not the cluster's whole main area.
+  - Error boundary and error page from the extension template, plus wrappers that keep an error inside a page, details panel, resource menu item, or cluster-frame component; a render error replaces or hides only the registered component, not the cluster's whole main area.
 - `src/renderer/agentbridge-page-state.ts`
   - React-free page state: the active cluster's selected provider, its readiness check, the workspace inventory scan (coalescing, in-flight gate, stale-result tokens), and the reveal/open/reset actions. Takes `invoke`, the provider selection store and a clock; the page subscribes with `useSyncExternalStore`.
 - `src/renderer/agentbridge-page.tsx`, `agentbridge-page.module.scss`
@@ -45,12 +45,20 @@
   - A copy-to-clipboard icon button, and `Glyph`, a host icon hidden from screen readers.
 - `src/renderer/page-model.ts`
   - React-free view logic for the page: which declared files the explorer lists under which heading (`groupEditors`), the default selection, the shortened workspace path, and whether a capability has run (`capabilityProgress`).
+- `src/renderer/ask-prompt.ts`
+  - React-free Ask AgentBridge target and starter-prompt wording for Pods, Deployments, and Events: the subject label and default prompt are derived only from object identity, or for an Event from the involved object plus its reason and message. `askTarget` returns `undefined` when the object kind or name is empty or an Event has no message.
+- `src/renderer/ask-agentbridge-menu.tsx`
+  - Adapters from the host's `Pod`, `Deployment`, and `KubeEvent` models to `AskSubject`, and the generic **Ask AgentBridge** menu item: terminal icon, toolbar tooltip, click opens the shared dialog state, and invalid Events render nothing.
+- `src/renderer/ask-agentbridge-state.ts`
+  - Module-level observable `askDialog` holding only the current Ask target, shared by the resource menu items and the cluster-frame dialog; opening sets it and closing clears it.
+- `src/renderer/ask-agentbridge-dialog.tsx`, `ask-agentbridge-dialog.module.scss`
+  - The host `Dialog` of **Ask AgentBridge**, over the current page: target line, provider readiness loaded via `get-selected-provider` and `check-provider`, editable prompt, **Cancel**, **Open AgentBridge**, and **Start**. Ready **Start** prepares the workspace and launches a fresh session with the trimmed prompt; errors stay inline while the dialog is open and become notifications if it closed while launching. Styles use host theme variables only.
 - `src/renderer/provider-selection.ts`
   - Per-cluster provider selection, loaded from and saved to main over IPC (`get-selected-provider`, `set-selected-provider`). Not `localStorage`: every renderer origin carries the Freelens proxy's port, which changes on each start, and Freelens clears `localStorage` at startup.
 - `src/renderer/provider-file-editor.tsx`, `code-editor.tsx`, `editor-language.ts`
   - Declared-file editor with debounced IPC saves, and a pending save written at once when another file opens; `CodeEditor`, a Monaco editor on the host's Monaco instance (`import { editor } from "monaco-editor"`, mapped to the host global) with the host theme; and the map from a declared file's syntax to a language id the host's Monaco can show.
 - `src/renderer/launch-session.ts`, `renderer-launch.ts`, `get-launch-command.ts`
-  - Testable terminal launch logic, Freelens terminal adapter, and shell-specific commands (`LaunchShell = "posix" | "windows"`, chosen with `Common.App.isWindows`).
+  - Testable terminal launch logic, Freelens terminal adapter, and shell-specific commands (`LaunchShell = "posix" | "windows"`, chosen with `Common.App.isWindows`). An optional initial prompt is appended in the provider's declared shape as one literal shell argument: single-quoted POSIX with `'` as `'\''`, single-quoted PowerShell with `'` doubled. Without a prompt the generated command is unchanged.
 - `src/renderer/capability-hints.ts`
   - Data-driven capability registry; the explorer renders each applicable hint as one item.
 - `src/renderer/harness-inventory.ts`
@@ -77,7 +85,8 @@
 - Main derives `<userData>/agentbridge-sessions/<safe-cluster-id>/<provider-id>/`, verifies real-path containment, and writes missing declared files from the scaffolds embedded in the main bundle.
 - Renderer reads and debounced-writes declared provider files through IPC; main rejects undeclared, absolute, traversal, and escaped paths.
 - Renderer requests the workspace artifact inventory through IPC; main lists registry-declared artifact roots under the verified workdir and returns metadata only, never file contents.
-- Session launch creates a titled Freelens terminal tab (`createTerminalTab({ title })`) and sends one command that changes to the provider workspace and runs the provider executable (`terminalStore.sendCommand(cmd, { tabId, enter: true })`); the host waits for the tab's shell to be ready before typing.
+- Session launch creates a titled Freelens terminal tab (`createTerminalTab({ title })`) and sends one command that changes to the provider workspace and runs the provider executable (`terminalStore.sendCommand(cmd, { tabId, enter: true })`); the host waits for the tab's shell to be ready before typing. An Ask AgentBridge launch passes the edited starter prompt through `launchProviderSession`, which appends it to the command in the provider's declared initial-prompt shape and quotes it as a literal.
+- **Ask AgentBridge:** a resource menu item adapts a Pod, Deployment, or Event into an `AskTarget` and stores it in the shared `askDialog` state. The cluster-frame dialog reads the active cluster id, restores the selected provider over `get-selected-provider`, checks it over `check-provider`, and shows that readiness with the editable default prompt. When ready, **Start** calls `prepare-workspace` and launches a fresh terminal tab titled `<provider name> · <subject label>` with the trimmed prompt as the first message; success closes the dialog, while a failure shows inline or, if the dialog already closed, a notification. Events without an involved object or message render no menu item. No new IPC channel, main-process handler, or persisted prompt is involved.
 - Freelens terminal infrastructure supplies active cluster `KUBECONFIG`; extension does not read or modify Kubernetes credentials.
 - Reveal and editor actions cross IPC; main verifies workspace then uses Electron shell or configured editor executable.
 
@@ -91,12 +100,14 @@
 
 ## Key Abstractions
 
-- `AgentBridgeProvider`: registry entry defining executable, probe/launch arguments, docs, editable files, and reset scope.
+- `AgentBridgeProvider`: registry entry defining executable, probe/launch arguments, docs, editable files, reset scope, and the optional `initialPrompt` declaration of how the CLI accepts an interactive first prompt (flag with separate or joined value, or positional after `--`).
+- `InitialPromptArgument`: the provider registry declaration used by `get-launch-command.ts` to append and quote an initial prompt; all bundled providers declare one.
+- `AskSubject` / `AskTarget`: React-free description of the selected Pod, Deployment, or Event and the derived subject label and default starter prompt used by the Ask AgentBridge dialog.
 - `EditorDefinition`: declared provider file contract containing path, title, syntax, role, and optional scaffold source. `language` is a syntax name (`json`, `markdown`, `toml`, `typescript`), not a Monaco language id; the renderer maps it. Providers declare as many editors as their native layout needs; Pi declares four, because its guardrail hook and its settings are separate files.
 - `ProviderCheckResult` / `ProviderLoadResult`: readiness state passed from process probe through renderer UI.
 - `AgentBridgePageState`: the page's state module; its interface (`setCluster`, `selectProvider`, `retry`, `refreshInventory`, `reset`, ...) is also its test surface, driven with a fake `invoke` in Node.
 - `ExtensionSettings`: normalized probe timeout and external editor command/URI scheme.
-- `LaunchSessionDeps`: small adapter boundary between framework-independent launch timing and Freelens terminal APIs.
+- `LaunchSessionDeps`: small adapter boundary between framework-independent launch timing and Freelens terminal APIs; `LaunchSessionOptions` carries the title, shell, workspace, provider, and optional `initialPrompt`.
 - `CapabilityHint`: data-only capability description whose provider-specific invocation controls applicability; it may name the editor role holding its seeded file and the artifact that proves it has run.
 - `ArtifactSource`: registry entry declaring, per artifact kind, the workspace-relative roots scanned for the inventory and their directory layout. A kind may be omitted when the CLI has no such concept — Pi declares skills only, since it has no sub-agents — and the renderer needs no branch for it, because the explorer renders nothing for a group with `count === 0`.
 - `HarnessArtifact` / `HarnessArtifactGroup`: normalized inventory record and its derived per-kind rollup (count, mtime range, truncation).

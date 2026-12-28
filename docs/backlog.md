@@ -6,8 +6,7 @@ notes are folded into the relevant items.
 
 The core theme: today `KUBECONFIG` is wired into the agent's terminal, but the
 agent has almost no *structured* or *textual* knowledge of the cluster it is
-pointed at, and there is no path from a Freelens resource to the agent. Most
-high-leverage items below close that gap.
+pointed at. Most high-leverage items below close that gap.
 
 ## 1. Make the agent cluster-aware
 
@@ -17,9 +16,6 @@ high-leverage items below close that gap.
 
 ## 2. Context-aware entry points (UI)
 
-- **2a. "Ask the agent" from a resource** — button/menu on pod, deployment, and
-  events detail views that opens a session pre-filled with a prompt about the
-  selected object. (existing: *add buttons on cluster items*)
 - **2c. Provider skills library** — a reusable, versioned set of K8s skills
   (incident triage, manifest review, drift check) seeded into the workdir.
   (existing: *skills*)
