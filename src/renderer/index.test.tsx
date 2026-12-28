@@ -35,15 +35,18 @@ describe("AgentBridgeRendererExtension sidebar registration", () => {
     expect(icon.props).toMatchObject({ className: "sidebar-icon", material: "terminal" });
   });
 
-  it("registers Ask AgentBridge on Pods", () => {
+  it("registers Ask AgentBridge on Pods, Deployments, and Events", () => {
     const extension = new AgentBridgeRendererExtension({} as never);
 
-    expect(extension.kubeObjectMenuItems).toHaveLength(1);
+    expect(extension.kubeObjectMenuItems.map(({ kind, apiVersions }) => ({ kind, apiVersions }))).toEqual([
+      { kind: "Pod", apiVersions: ["v1"] },
+      { kind: "Deployment", apiVersions: ["apps/v1"] },
+      { kind: "Event", apiVersions: ["v1"] },
+    ]);
 
-    const [registration] = extension.kubeObjectMenuItems;
-
-    expect(registration).toMatchObject({ kind: "Pod", apiVersions: ["v1"] });
-    expect(registration.components.MenuItem).toBeTypeOf("function");
+    for (const registration of extension.kubeObjectMenuItems) {
+      expect(registration.components.MenuItem).toBeTypeOf("function");
+    }
   });
 
   it("registers the Ask AgentBridge dialog in the cluster frame", () => {

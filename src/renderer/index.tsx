@@ -2,7 +2,7 @@ import { Renderer } from "@freelensapp/extensions";
 import { computed } from "mobx";
 import { AgentBridgePage } from "./agentbridge-page";
 import { AskAgentBridgeDialog } from "./ask-agentbridge-dialog";
-import { createAskMenuItem, podAskSubject } from "./ask-agentbridge-menu";
+import { createAskMenuItem, deploymentAskSubject, eventAskSubject, podAskSubject } from "./ask-agentbridge-menu";
 import { askDialog } from "./ask-agentbridge-state";
 import {
   withClusterFrameErrorBoundary,
@@ -14,7 +14,7 @@ import { ExtensionSettings } from "./settings-page";
 
 const {
   Component: { Icon },
-  K8sApi: { menuItemFor, Pod },
+  K8sApi: { menuItemFor, Pod, Deployment, KubeEvent },
 } = Renderer;
 
 function AgentBridgeIcon(props: Renderer.Component.IconProps) {
@@ -61,6 +61,8 @@ export default class AgentBridgeRendererExtension extends Renderer.LensExtension
 
   kubeObjectMenuItems: Renderer.LensExtension["kubeObjectMenuItems"] = [
     menuItemFor(Pod, { MenuItem: createAskMenuItem(podAskSubject) }),
+    menuItemFor(Deployment, { MenuItem: createAskMenuItem(deploymentAskSubject) }),
+    menuItemFor(KubeEvent, { MenuItem: createAskMenuItem(eventAskSubject) }),
   ].map((registration) => withMenuItemErrorBoundary(this, registration));
 
   appPreferences = [
