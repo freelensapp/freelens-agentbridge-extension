@@ -1,33 +1,13 @@
 // The Ask AgentBridge dialog. Like the page, it draws with host theme
 // variables only, so the dark and light themes both work.
 
+@use "./secondary-button" as *;
+
 $error-text: color-mix(
   in srgb,
   var(--colorSoftError) 70%,
   var(--textColorAccent)
 );
-
-// The host's outlined Button draws no border; the dialog's secondary action
-// needs one to read as a button. The host Button keeps its own states.
-@mixin secondary {
-  box-shadow: inset 0 0 0 1px var(--borderColor) !important;
-  color: var(--textColorAccent) !important;
-  display: inline-flex !important;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px !important;
-  font-size: 13px !important;
-  white-space: nowrap;
-
-  &:hover {
-    box-shadow: inset 0 0 0 1px var(--textColorTertiary) !important;
-  }
-
-  &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--primary) !important;
-    outline: none;
-  }
-}
 
 .dialog {
   display: flex;
@@ -35,11 +15,11 @@ $error-text: color-mix(
   width: min(44rem, calc(100vw - 3rem));
   max-height: calc(100vh - 4rem);
   overflow: hidden;
-  border: 1px solid var(--borderColor, rgba(127, 127, 127, 0.4));
+  border: 1px solid var(--borderColor);
   border-radius: 10px;
-  background: var(--layoutBackground, #1e2124);
-  color: var(--textColorPrimary, inherit);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  background: var(--layoutBackground);
+  color: var(--textColorPrimary);
+  box-shadow: 0 8px 32px var(--boxShadow);
   font-size: var(--font-size);
   line-height: 1.45;
 
@@ -50,7 +30,7 @@ $error-text: color-mix(
   }
 
   code {
-    font-family: var(--font-monospace, monospace);
+    font-family: var(--font-monospace);
     font-size: 0.92em;
   }
 }
@@ -60,7 +40,7 @@ $error-text: color-mix(
   align-items: center;
   gap: 0.8rem;
   padding: 1rem 1.2rem;
-  border-bottom: 1px solid var(--borderFaintColor, rgba(127, 127, 127, 0.25));
+  border-bottom: 1px solid var(--borderFaintColor);
 }
 
 .mark {
@@ -69,14 +49,14 @@ $error-text: color-mix(
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--border-radius, 6px);
-  border: 1px solid var(--borderColor, rgba(127, 127, 127, 0.4));
-  color: var(--primary, #3d90ce);
+  border-radius: var(--border-radius);
+  border: 1px solid var(--borderColor);
+  color: var(--primary);
 }
 
 .title {
   margin: 0;
-  color: var(--textColorAccent, inherit);
+  color: var(--textColorAccent);
   font-size: 1.1em;
   font-weight: 600;
 }
@@ -84,7 +64,7 @@ $error-text: color-mix(
 .target {
   margin-top: 2px;
   font-size: 0.85em;
-  color: var(--textColorTertiary, inherit);
+  color: var(--textColorTertiary);
   word-break: break-word;
 }
 
@@ -111,25 +91,25 @@ $error-text: color-mix(
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--textColorTertiary, #888);
+  background: var(--textColorTertiary);
 
   &[data-status="ready"] {
-    background: var(--colorOk, #43a047);
+    background: var(--colorOk);
   }
 
   &[data-status="missing"] {
     background: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--colorSoftError, #e57373);
+    box-shadow: inset 0 0 0 1.5px var(--colorSoftError);
   }
 
   &[data-status="error"] {
-    background: var(--colorSoftError, #e57373);
+    background: var(--colorSoftError);
   }
 }
 
 .provider {
   font-size: 0.9em;
-  color: var(--textColorSecondary, inherit);
+  color: var(--textColorSecondary);
 }
 
 .providerDetail {
@@ -138,7 +118,7 @@ $error-text: color-mix(
   gap: 0.5rem;
   margin-top: -0.5rem;
   font-size: 0.85em;
-  color: var(--textColorSecondary, inherit);
+  color: var(--textColorSecondary);
 
   p {
     margin: 0;
@@ -174,16 +154,16 @@ $error-text: color-mix(
   min-height: 8rem;
   padding: 0.5em 0.7em;
   resize: vertical;
-  border: 1px solid var(--borderColor, rgba(127, 127, 127, 0.4));
+  border: 1px solid var(--borderColor);
   border-radius: 6px;
-  background: var(--mainBackground, rgba(127, 127, 127, 0.08));
+  background: var(--mainBackground);
   color: inherit;
   font: inherit;
   line-height: 1.45;
 
   &:focus {
     outline: none;
-    border-color: var(--primary, #3d90ce);
+    border-color: var(--primary);
   }
 
   &:disabled {
@@ -203,7 +183,7 @@ $error-text: color-mix(
   align-items: center;
   gap: 0.5rem;
   padding: 0.8rem 1.2rem;
-  border-top: 1px solid var(--borderFaintColor, rgba(127, 127, 127, 0.25));
+  border-top: 1px solid var(--borderFaintColor);
 }
 
 .spacer {

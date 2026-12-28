@@ -158,6 +158,11 @@ export const Renderer = {
     MenuItem,
     Dialog,
     Avatar,
+    createTerminalTab: vi.fn(() => ({ id: "tab-1" })),
+    terminalStore: {
+      sendCommand: vi.fn(async () => {}),
+      getTerminalApi: vi.fn(() => ({ isReady: true })),
+    },
     Notifications: {
       ok: vi.fn(),
       error: vi.fn(),

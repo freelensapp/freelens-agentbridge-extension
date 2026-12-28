@@ -55,9 +55,9 @@ describe("getLaunchCommand", () => {
   });
 
   it("quotes an initial prompt as one literal argument for every provider on POSIX and Windows", () => {
-    const prompt = `- investigate "Pod" 'shop/checkout'\n$HOME \`id\` ! ; & |\nnext line`;
-    const posixLiteral = `'- investigate "Pod" '\\''shop/checkout'\\''\n$HOME \`id\` ! ; & |\nnext line'`;
-    const windowsLiteral = `'- investigate "Pod" ''shop/checkout''\n$HOME \`id\` ! ; & |\nnext line'`;
+    const prompt = `- investigate "Pod" 'shop/checkout' ‘smart’ ‚low‛\n$HOME \`id\` ! ; & |\nnext line`;
+    const posixLiteral = `'- investigate "Pod" '\\''shop/checkout'\\'' ‘smart’ ‚low‛\n$HOME \`id\` ! ; & |\nnext line'`;
+    const windowsLiteral = `'- investigate "Pod" ''shop/checkout'' ‘‘smart’’ ‚‚low‛‛\n$HOME \`id\` ! ; & |\nnext line'`;
     const posixPrefix = 'cd "/w" && KUBECONFIG="$KUBECONFIG" PATH="$PATH" ';
     const windowsPrefix =
       'Set-Location -LiteralPath "C:\\sessions\\prod" -ErrorAction Stop ; $fullPath = $env:Path ; Remove-Item Env:Path -ErrorAction SilentlyContinue ; [Environment]::SetEnvironmentVariable("Path", $fullPath, "Process") ; ';

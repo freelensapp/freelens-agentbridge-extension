@@ -1,0 +1,22 @@
+// The host's outlined Button draws no border; secondary actions in the page and
+// the Ask AgentBridge dialog need one to read as buttons. The host Button keeps
+// its own states.
+@mixin secondary {
+  box-shadow: inset 0 0 0 1px var(--borderColor) !important;
+  color: var(--textColorAccent) !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px !important;
+  font-size: 13px !important;
+  white-space: nowrap;
+
+  &:hover {
+    box-shadow: inset 0 0 0 1px var(--textColorTertiary) !important;
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--primary) !important;
+    outline: none;
+  }
+}

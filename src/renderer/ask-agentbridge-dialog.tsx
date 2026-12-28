@@ -1,34 +1,19 @@
-import { Common, Renderer } from "@freelensapp/extensions";
+import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useEffect, useRef, useState } from "react";
-import { getAgentBridgeProvider } from "../common/agentbridge-providers";
-import { ipcChannels } from "../common/ipc-channels";
 import styles from "./ask-agentbridge-dialog.module.scss";
+import { askLaunch, launchAskSession, loadAskProvider } from "./ask-agentbridge-flow";
 import { askDialog } from "./ask-agentbridge-state";
 import { Glyph } from "./glyph";
-import { invoke } from "./ipc";
-import { launchProviderSession } from "./launch-session";
 import { isProbeTimeout } from "./page-model";
-import { createRendererLaunchDeps } from "./renderer-launch";
 
 import type { AgentBridgeProvider } from "../common/agentbridge-providers";
+import type { AskProviderState } from "./ask-agentbridge-flow";
 import type { AskTarget } from "./ask-prompt";
 
 const {
   Component: { Button, Dialog },
 } = Renderer;
-
-type ProviderState =
-  | { readonly status: "checking"; readonly provider?: AgentBridgeProvider }
-  | { readonly status: "unselected" }
-  | {
-      readonly status: "ready";
-      readonly clusterId: string;
-      readonly provider: AgentBridgeProvider;
-      readonly version: string;
-    }
-  | { readonly status: "missing"; readonly provider: AgentBridgeProvider }
-  | { readonly status: "error"; readonly provider?: AgentBridgeProvider; readonly error: string };
 
 export interface AskAgentBridgeDialogProps {
   navigate: () => void;
@@ -38,7 +23,7 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function providerLine(state: ProviderState): string {
+function providerLine(state: AskProviderState): string {
   switch (state.status) {
     case "checking":
       return state.provider ? `Checking ${state.provider.name}…` : "Checking provider…";
@@ -55,16 +40,20 @@ function providerLine(state: ProviderState): string {
   }
 }
 
-function isUnready(state: ProviderState): boolean {
+function isUnready(state: AskProviderState): boolean {
   return state.status === "unselected" || state.status === "missing" || state.status === "error";
 }
 
-function AskAgentBridgeDialogContent({ target, navigate }: { target: AskTarget; navigate: () => void }) {
+const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogContent({
+  target,
+  navigate,
+}: {
+  target: AskTarget;
+  navigate: () => void;
+}) {
   const [prompt, setPrompt] = useState(target.defaultPrompt);
-  const [providerState, setProviderState] = useState<ProviderState>({ status: "checking" });
-  const [starting, setStarting] = useState(false);
+  const [providerState, setProviderState] = useState<AskProviderState>({ status: "checking" });
   const [error, setError] = useState<string>();
-  const startingRef = useRef(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -79,45 +68,23 @@ function AskAgentBridgeDialogContent({ target, navigate }: { target: AskTarget; 
     let cancelled = false;
     let provider: AgentBridgeProvider | undefined;
     const isCurrent = () => !cancelled && askDialog.target === target;
+    const clusterId = Renderer.Catalog.getActiveCluster()?.id;
 
-    async function loadProvider() {
-      try {
-        const clusterId = Renderer.Catalog.getActiveCluster()?.id;
-
-        if (!isCurrent()) return;
-        if (!clusterId) {
-          setProviderState({ status: "unselected" });
-          return;
-        }
-
-        const selected = await invoke(ipcChannels.getSelectedProvider, clusterId);
-
-        if (!isCurrent()) return;
-        if (!selected) {
-          setProviderState({ status: "unselected" });
-          return;
-        }
-
-        provider = getAgentBridgeProvider(selected);
-        setProviderState({ status: "checking", provider });
-
-        const check = await invoke(ipcChannels.checkProvider, provider.id);
-
-        if (!isCurrent()) return;
-        if (check.status === "ready") {
-          setProviderState({ status: "ready", clusterId, provider, version: check.version });
-        } else if (check.status === "missing") {
-          setProviderState({ status: "missing", provider });
-        } else {
-          setProviderState({ status: "error", provider, error: check.error });
-        }
-      } catch (caught) {
-        if (!isCurrent()) return;
-        setProviderState({ status: "error", provider, error: describeError(caught) });
-      }
+    if (!clusterId) {
+      setProviderState({ status: "unselected" });
+      return;
     }
 
-    void loadProvider();
+    void loadAskProvider(clusterId, isCurrent, (selectedProvider) => {
+      provider = selectedProvider;
+      if (isCurrent()) setProviderState({ status: "checking", provider: selectedProvider });
+    })
+      .then((state) => {
+        if (state && isCurrent()) setProviderState(state);
+      })
+      .catch((caught: unknown) => {
+        if (isCurrent()) setProviderState({ status: "error", provider, error: describeError(caught) });
+      });
 
     return () => {
       cancelled = true;
@@ -125,27 +92,21 @@ function AskAgentBridgeDialogContent({ target, navigate }: { target: AskTarget; 
   }, [target]);
 
   async function start() {
-    if (startingRef.current || providerState.status !== "ready") return;
+    if (providerState.status !== "ready") return;
 
     const trimmedPrompt = prompt.trim();
 
-    if (!trimmedPrompt) return;
+    if (!trimmedPrompt || !askLaunch.begin()) return;
 
+    setError(undefined);
     const { clusterId, provider } = providerState;
 
-    startingRef.current = true;
-    setStarting(true);
-    setError(undefined);
-
     try {
-      const workspace = await invoke(ipcChannels.prepareWorkspace, clusterId, provider.id);
-
-      await launchProviderSession(createRendererLaunchDeps(), {
-        workdir: workspace.workdir,
-        providerId: provider.id,
-        shell: Common.App.isWindows ? "windows" : "posix",
-        title: `${provider.name} · ${target.subjectLabel}`,
-        initialPrompt: trimmedPrompt,
+      await launchAskSession({
+        clusterId,
+        provider,
+        prompt: trimmedPrompt,
+        subjectLabel: target.subjectLabel,
       });
 
       if (mountedRef.current && askDialog.target === target) askDialog.close();
@@ -153,12 +114,12 @@ function AskAgentBridgeDialogContent({ target, navigate }: { target: AskTarget; 
       const message = `Could not start the ${provider.name} session: ${describeError(caught)}`;
 
       if (mountedRef.current && askDialog.target === target) {
-        startingRef.current = false;
-        setStarting(false);
         setError(message);
       } else {
         Renderer.Component.Notifications.error(message);
       }
+    } finally {
+      askLaunch.finish();
     }
   }
 
@@ -168,7 +129,8 @@ function AskAgentBridgeDialogContent({ target, navigate }: { target: AskTarget; 
   }
 
   const trimmedPrompt = prompt.trim();
-  const canStart = providerState.status === "ready" && trimmedPrompt.length > 0 && !starting;
+  const busy = askLaunch.inFlight;
+  const canStart = providerState.status === "ready" && trimmedPrompt.length > 0 && !busy;
 
   return (
     <div className={styles.dialog} role="dialog" aria-label="Ask AgentBridge">
@@ -210,7 +172,7 @@ function AskAgentBridgeDialogContent({ target, navigate }: { target: AskTarget; 
             className={styles.prompt}
             value={prompt}
             rows={6}
-            disabled={starting}
+            disabled={busy}
             onChange={(event) => setPrompt(event.target.value)}
           />
         </label>
@@ -224,21 +186,21 @@ function AskAgentBridgeDialogContent({ target, navigate }: { target: AskTarget; 
 
       <div className={styles.footer}>
         <span className={styles.spacer} />
-        <Button plain label="Cancel" disabled={starting} onClick={() => askDialog.close()} />
+        <Button plain label="Cancel" disabled={busy} onClick={() => askDialog.close()} />
         {isUnready(providerState) ? (
           <Button
             outlined
             className={styles.secondary}
             label="Open AgentBridge"
-            disabled={starting}
+            disabled={busy}
             onClick={openAgentBridge}
           />
         ) : null}
-        <Button primary label="Start" waiting={starting} disabled={!canStart} onClick={() => void start()} />
+        <Button primary label="Start" waiting={busy} disabled={!canStart} onClick={() => void start()} />
       </div>
     </div>
   );
-}
+});
 
 /**
  * The dialog of the "Ask AgentBridge" menu items, rendered once per cluster

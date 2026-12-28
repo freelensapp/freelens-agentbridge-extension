@@ -19,9 +19,10 @@ function quotePosixSingleQuotedLiteral(value: string): string {
 }
 
 // A single-quoted PowerShell literal expands nothing; a single quote inside it
-// is escaped by doubling it.
+// is escaped by doubling it. PowerShell also treats the typographic single
+// quotes U+2018–U+201B as string delimiters, so those are doubled as well.
 function quoteWindowsSingleQuotedLiteral(value: string): string {
-  return `'${value.replace(/'/g, "''")}'`;
+  return `'${value.replace(/['\u2018-\u201B]/g, "$&$&")}'`;
 }
 
 function getWindowsLaunchCommand(workdir: string, command: string): string {

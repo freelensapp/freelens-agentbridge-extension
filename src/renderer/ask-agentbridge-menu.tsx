@@ -10,26 +10,20 @@ const {
 
 type KubeObject = Renderer.K8sApi.KubeObject;
 
-export function podAskSubject(object: Renderer.K8sApi.Pod): AskSubject {
+function objectIdentity(object: Renderer.K8sApi.Pod | Renderer.K8sApi.Deployment): AskSubject["object"] {
   return {
-    kind: "Pod",
-    object: {
-      kind: object.kind,
-      namespace: object.metadata.namespace,
-      name: object.metadata.name,
-    },
+    kind: object.kind,
+    namespace: object.metadata.namespace,
+    name: object.metadata.name,
   };
 }
 
+export function podAskSubject(object: Renderer.K8sApi.Pod): AskSubject {
+  return { kind: "Pod", object: objectIdentity(object) };
+}
+
 export function deploymentAskSubject(object: Renderer.K8sApi.Deployment): AskSubject {
-  return {
-    kind: "Deployment",
-    object: {
-      kind: object.kind,
-      namespace: object.metadata.namespace,
-      name: object.metadata.name,
-    },
-  };
+  return { kind: "Deployment", object: objectIdentity(object) };
 }
 
 export function eventAskSubject(event: Renderer.K8sApi.KubeEvent): AskSubject {

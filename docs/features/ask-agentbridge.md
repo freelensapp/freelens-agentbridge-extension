@@ -90,11 +90,13 @@ dialog closes and the host selects the new terminal tab.
 
 If workspace preparation or the terminal launch fails while the dialog is open,
 the dialog shows the error inline, re-enables **Start**, and preserves the
-edited prompt. While **Start** is in flight, the prompt field, **Start**, and
-**Cancel** are disabled. Closing the dialog through the host (Escape, a click
-outside, or navigation) does not cancel a launch already in flight; a failure
-that arrives after the dialog is gone becomes a host error notification. A
-second launch cannot start.
+edited prompt. A terminal whose shell does not report ready after the host's
+command send also counts as a failed launch. While **Start** is in flight, the
+prompt field, **Start**, and **Cancel** are disabled, and reopening the dialog
+does not clear that busy guard. Closing the dialog through the host (Escape, a
+click outside, or navigation) does not cancel a launch already in flight; a
+failure that arrives after the dialog is gone becomes a host error
+notification. A second launch cannot start until the first launch settles.
 
 ## Launching with an initial prompt
 
@@ -111,15 +113,17 @@ provider registry declares how each CLI receives an interactive initial prompt:
 | Pi                   | `pi -- <prompt>`                     |
 
 The shapes were checked against OpenCode 2.6.7, Claude Code 2.1.358, GitHub
-Copilot CLI 1.0.129, OpenAI Codex CLI 0.167.0, and Pi 1.5.0, including a prompt
-beginning with `-`. OpenCode and Copilot CLI parse a separated flag value that
-starts with `-` as another option, so their flag and value are joined with `=`.
-Claude Code, Codex CLI, and Pi take a positional prompt after `--`.
+Copilot CLI 1.0.129, OpenAI Codex CLI 0.167.0, and Pi 1.5.0, and each provider
+was launched through the dialog in Freelens dev with a prompt beginning with
+`-`. OpenCode and Copilot CLI parse a separated flag value that starts with `-`
+as another option, so their flag and value are joined with `=`. Claude Code,
+Codex CLI, and Pi take a positional prompt after `--`.
 
 The prompt is quoted as one shell literal:
 
 - **POSIX shell:** single-quoted, with each `'` written as `'\''`.
-- **Windows PowerShell:** single-quoted, with each `'` written as `''`.
+- **Windows PowerShell:** single-quoted, with each single quote — ASCII `'` and
+  the typographic quotes U+2018–U+201B — written as `''`.
 
 The quotes keep spaces, double and single quotes, `$`, backticks, `!`, `;`,
 `&`, `|`, newlines, and a leading `-` inside the one prompt argument; prompt
@@ -139,6 +143,9 @@ AgentBridge never stores the prompt or keeps prompt history.
   Event models into targets and renders the menu item.
 - `src/renderer/ask-agentbridge-state.ts` holds the module-level observable
   target shared by the resource menu items and the cluster-frame dialog.
+- `src/renderer/ask-agentbridge-flow.ts` holds the React-free provider check
+  and launch workflows, plus the module-level in-flight launch guard shared by
+  dialog instances.
 - `src/renderer/ask-agentbridge-dialog.tsx` and its CSS module render the host
   `Dialog`, load the selected provider and its check through the existing IPC
   channels, and run the existing launch preparation and terminal launch.
@@ -146,7 +153,8 @@ AgentBridge never stores the prompt or keeps prompt history.
   cluster-frame dialog, each inside the extension's error boundary.
 - `src/common/agentbridge-providers.ts` declares each provider's
   `initialPrompt` shape; `src/renderer/get-launch-command.ts` and
-  `src/renderer/launch-session.ts` append and quote it.
+  `src/renderer/launch-session.ts` append and quote it. `renderer-launch.ts`
+  confirms the terminal shell reported ready after the host's command send.
 
 The feature adds no main-process handler, IPC channel, persistence, or host
 version requirement. It uses the resource menu registrations, a cluster-frame

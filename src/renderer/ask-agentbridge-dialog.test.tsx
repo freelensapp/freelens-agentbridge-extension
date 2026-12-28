@@ -4,6 +4,7 @@ import { Renderer } from "@freelensapp/extensions";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AskAgentBridgeDialog } from "./ask-agentbridge-dialog";
+import { askLaunch } from "./ask-agentbridge-flow";
 import { askDialog } from "./ask-agentbridge-state";
 import { askTarget } from "./ask-prompt";
 
@@ -73,11 +74,13 @@ beforeEach(() => {
   launchMock.mockReset();
   launchMock.mockResolvedValue(undefined);
   askDialog.close();
+  askLaunch.finish();
 });
 
 afterEach(() => {
   cleanup();
   askDialog.close();
+  askLaunch.finish();
   vi.clearAllMocks();
   vi.mocked(Renderer.Catalog.getActiveCluster).mockReset();
 });
@@ -349,6 +352,44 @@ describe("AskAgentBridgeDialog", () => {
       "Could not start the Claude Code session: no terminal",
     );
     expect(launchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("cannot start a second launch when reopened while the first is still in flight", async () => {
+    const launch = deferred<void>();
+    launchMock.mockImplementation(() => launch.promise);
+    mockReady();
+    renderDialog();
+    await openTarget(POD_TARGET);
+    await screen.findByText("Claude Code v2.1.0");
+
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await flushPromises();
+    expect(launchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(document.body, { key: "Escape", code: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await openTarget(OTHER_TARGET);
+    await screen.findByText("Claude Code v2.1.0");
+
+    const start = screen.getByRole<HTMLButtonElement>("button", { name: "Start" });
+    expect(start.matches(":disabled")).toBe(true);
+    expect(start.getAttribute("data-waiting")).toBe("true");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Prompt").matches(":disabled")).toBe(true);
+
+    fireEvent.click(start);
+    expect(launchMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      launch.resolve();
+      await Promise.resolve();
+    });
+    await flushPromises();
+
+    expect(screen.getByRole("dialog", { name: "Ask AgentBridge" })).toBeDefined();
+    expect(screen.getByText("About Pod shop/payments")).toBeDefined();
+    expect(launchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start" }).matches(":disabled")).toBe(false);
   });
 
   it("starts Deployment and Event targets through the same launch flow", async () => {

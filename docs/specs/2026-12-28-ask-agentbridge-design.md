@@ -9,7 +9,7 @@
 
 Today AgentBridge can start a session only from its own page. To investigate a
 Pod, Deployment, or Event, the user has to remember its name and namespace, go
-to the AgentBridge page, open a session, and retype the question in the
+to the AgentBridge page, open a session, and retype the starter prompt in the
 terminal. There is no path from a Freelens resource to the agent.
 
 The goal is an **Ask AgentBridge** action in a resource's menu that opens a
@@ -257,8 +257,10 @@ existing provider registry and `isProbeTimeout` wording for error hints.
    dialog, re-enable **Start**, and keep the prompt.
 
 The module-level dialog state is only a reference to the current target; it is
-cleared when the dialog closes. It does not outlive the extension activation,
-and no timers or subscriptions are kept in it.
+cleared when the dialog closes. A separate module-level in-flight flag records
+that a launch is pending and is cleared when it settles, so closing and
+reopening the dialog cannot start a second launch. Neither outlives the
+extension activation, and no timers or subscriptions are kept in them.
 
 ### 5.4 Launching with an initial prompt
 
@@ -296,7 +298,8 @@ Changes:
 - Prompt text is **quoted as a literal for the target shell**, never inserted
   as trusted text:
   - POSIX shell: single-quoted literal with each `'` written as `'\''`.
-  - Windows PowerShell: single-quoted literal with each `'` doubled to `''`.
+  - Windows PowerShell: single-quoted literal with each single quote — ASCII
+    `'` and the typographic quotes U+2018–U+201B — doubled to `''`.
   These forms prevent expansion of `$`, backticks, `!`, `;`, `&`, `|`, quotes,
   and newlines. Existing quoting of the workspace path stays untouched.
 - The Ask session uses the provider and target in its terminal title:

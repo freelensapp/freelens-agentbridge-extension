@@ -4,6 +4,8 @@
 // selected item in a full-height editor. Only host theme variables, so the dark
 // and light themes both work.
 
+@use "./secondary-button" as *;
+
 $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
 // Status colours as text. The host's raw status colours are tuned for dots and
@@ -972,27 +974,6 @@ kbd {
 }
 
 // ------------------------------------------------------------------- buttons
-
-// The host's outlined Button draws no border; the page's secondary actions need
-// one to read as buttons. The host Button keeps its own states.
-@mixin secondary {
-  box-shadow: inset 0 0 0 1px var(--borderColor) !important;
-  color: var(--textColorAccent) !important;
-  display: inline-flex !important;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px !important;
-  font-size: 13px !important;
-  white-space: nowrap;
-
-  &:hover {
-    box-shadow: inset 0 0 0 1px var(--textColorTertiary) !important;
-  }
-
-  &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--primary) !important;
-  }
-}
 
 .secondary {
   @include secondary;
