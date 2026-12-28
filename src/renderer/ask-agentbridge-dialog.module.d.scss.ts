@@ -1,0 +1,21 @@
+declare const classNames: {
+  readonly dialog: "dialog";
+  readonly header: "header";
+  readonly mark: "mark";
+  readonly title: "title";
+  readonly target: "target";
+  readonly body: "body";
+  readonly providerRow: "providerRow";
+  readonly statusDot: "statusDot";
+  readonly provider: "provider";
+  readonly providerDetail: "providerDetail";
+  readonly error: "error";
+  readonly field: "field";
+  readonly label: "label";
+  readonly prompt: "prompt";
+  readonly launchError: "launchError";
+  readonly footer: "footer";
+  readonly spacer: "spacer";
+  readonly secondary: "secondary";
+};
+export = classNames;

@@ -5,6 +5,10 @@ vi.mock("./agentbridge-page", () => ({
   AgentBridgePage: () => null,
 }));
 
+vi.mock("./ask-agentbridge-dialog", () => ({
+  AskAgentBridgeDialog: () => null,
+}));
+
 vi.mock("./settings-page", () => ({
   ExtensionSettings: () => null,
 }));
@@ -31,10 +35,27 @@ describe("AgentBridgeRendererExtension sidebar registration", () => {
     expect(icon.props).toMatchObject({ className: "sidebar-icon", material: "terminal" });
   });
 
-  it("does not register any kube-object menu items", () => {
+  it("registers Ask AgentBridge on Pods", () => {
     const extension = new AgentBridgeRendererExtension({} as never);
 
-    expect(extension.kubeObjectMenuItems).toBeUndefined();
+    expect(extension.kubeObjectMenuItems).toHaveLength(1);
+
+    const [registration] = extension.kubeObjectMenuItems;
+
+    expect(registration).toMatchObject({ kind: "Pod", apiVersions: ["v1"] });
+    expect(registration.components.MenuItem).toBeTypeOf("function");
+  });
+
+  it("registers the Ask AgentBridge dialog in the cluster frame", () => {
+    const extension = new AgentBridgeRendererExtension({} as never);
+
+    expect(extension.clusterFrameComponents).toHaveLength(1);
+
+    const [dialog] = extension.clusterFrameComponents;
+
+    expect(dialog.id).toBe("ask-agentbridge-dialog");
+    expect(dialog.Component).toBeTypeOf("function");
+    expect(dialog.shouldRender.get()).toBe(true);
   });
 
   it("registers both settings in one preferences block", () => {
