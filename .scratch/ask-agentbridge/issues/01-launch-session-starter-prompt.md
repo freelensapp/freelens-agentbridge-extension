@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Each supported provider declares how it receives an interactive starter prompt: OpenCode `--prompt`, Claude Code as a positional argument after `--`, Copilot CLI `-i`, Codex CLI as a positional argument after its existing flags and `--`, and Pi as a positional argument after `--`.
-- [ ] Session launch accepts an optional starter prompt and passes it through without changing existing launch timing, busy state, failure behavior, or calls with no starter prompt.
-- [ ] Generated commands without a starter prompt are byte-for-byte unchanged.
-- [ ] Starter prompts are passed as one literal shell argument, never interpolated, for POSIX and Windows PowerShell shells; quotes, `$`, backticks, `!`, `;`, `&`, `|`, newlines, and a leading `-` cannot alter the command.
-- [ ] Unit tests cover all five providers and both shells, including special characters and a prompt beginning with `-`, and confirm launching without a prompt stays unchanged.
-- [ ] The declared argument shape for each provider is checked against its current CLI reference, and any difference is resolved before moving on.
+- [x] Each supported provider declares how it receives an interactive starter prompt: OpenCode `--prompt`, Claude Code as a positional argument after `--`, Copilot CLI `-i`, Codex CLI as a positional argument after its existing flags and `--`, and Pi as a positional argument after `--`.
+- [x] Session launch accepts an optional starter prompt and passes it through without changing existing launch timing, busy state, failure behavior, or calls with no starter prompt.
+- [x] Generated commands without a starter prompt are byte-for-byte unchanged.
+- [x] Starter prompts are passed as one literal shell argument, never interpolated, for POSIX and Windows PowerShell shells; quotes, `$`, backticks, `!`, `;`, `&`, `|`, newlines, and a leading `-` cannot alter the command.
+- [x] Unit tests cover all five providers and both shells, including special characters and a prompt beginning with `-`, and confirm launching without a prompt stays unchanged.
+- [x] The declared argument shape for each provider is checked against its current CLI reference, and any difference is resolved before moving on.
