@@ -26,9 +26,25 @@ describe("launchProviderSession", () => {
 
     expect(deps.createTerminalTab).toHaveBeenCalledWith({ title: "Claude Code Session" });
     expect(sendCommand).toHaveBeenCalledTimes(1);
-    expect(sendCommand.mock.calls[0][0]).toMatch(/^cd "\/w" && .* claude/);
+    expect(sendCommand.mock.calls[0][0]).toBe('cd "/w" && KUBECONFIG="$KUBECONFIG" PATH="$PATH" claude');
     expect(sendCommand.mock.calls[0][1]).toEqual({ tabId: "tab-1", enter: true });
     expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes an initial prompt to the launch command", async () => {
+    const { deps, sendCommand } = createDeps();
+
+    await launchProviderSession(deps, {
+      workdir: "/w",
+      providerId: "claude",
+      shell: "posix",
+      title: "Claude Code · Pod shop/checkout",
+      initialPrompt: "- investigate the pod",
+    });
+
+    expect(sendCommand.mock.calls[0][0]).toBe(
+      `cd "/w" && KUBECONFIG="$KUBECONFIG" PATH="$PATH" claude -- '- investigate the pod'`,
+    );
   });
 
   // The host's sendCommand resolves once the shell is ready and the command is
