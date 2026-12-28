@@ -2,7 +2,7 @@
 
 - **Backlog:** [item 2a](../backlog.md#2-context-aware-entry-points-ui)
 - **Date:** 2026-12-28
-- **Status:** agreed — ready for implementation planning
+- **Status:** implemented
 - **Scope:** Pods, Deployments, and Events only
 
 ## 1. Problem and goal
@@ -267,16 +267,19 @@ argument. The provider registry gains the declaration of that argument shape:
 
 | Provider     | Interactive initial-prompt shape       |
 | ------------ | -------------------------------------- |
-| OpenCode     | `opencode --prompt <prompt>`           |
+| OpenCode     | `opencode --prompt=<prompt>`           |
 | Claude Code  | `claude -- <prompt>`                   |
-| Copilot CLI  | `copilot -i <prompt>`                  |
+| Copilot CLI  | `copilot -i=<prompt>`                  |
 | Codex CLI    | `codex <existing flags> -- <prompt>`   |
 | Pi           | `pi -- <prompt>`                       |
 
 The flag shapes come from the CLIs' current reference documentation and help
 output. The implementation must confirm each one against an installed CLI,
-especially an edited prompt that begins with `-`. Where a CLI accepts `--`,
-it is used so a leading hyphen cannot be parsed as an option.
+especially an edited prompt that begins with `-`. OpenCode 2.6.7 and Copilot
+CLI 1.0.129 parse a separated flag value beginning with `-` as another option,
+so their flag and prompt are joined with `=`; where a CLI accepts a positional
+prompt after `--`, it is used so a leading hyphen cannot be parsed as an
+option.
 
 Changes:
 
