@@ -165,7 +165,7 @@ const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogConten
     <div className={styles.dialog} role="dialog" aria-label="Ask AgentBridge">
       <div className={styles.header}>
         <span className={styles.mark} aria-hidden>
-          <AgentBridgeIcon />
+          <AgentBridgeIcon size={36} />
         </span>
         <div>
           <h2 className={styles.title}>Ask AgentBridge</h2>

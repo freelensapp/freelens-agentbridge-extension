@@ -42,13 +42,13 @@
 - `src/renderer/workspace-explorer.tsx`
   - The workspace explorer: a list of the declared files (instructions, guardrails), the capabilities and the workspace's skills and agents, beside a pane that shows the selected item: a file in a full-height editor, a capability with its invocation and seeded file, or an artifact's metadata.
 - `src/renderer/copy-button.tsx`, `glyph.tsx`, `agentbridge-icon.tsx`
-  - A copy-to-clipboard icon button, `Glyph`, a host icon hidden from screen readers, and `AgentBridgeIcon`, the AI spark-in-a-speech-bubble mark shared by the sidebar, Ask menu item, and dialog header and passed to the host `Icon` as raw SVG.
+  - A copy-to-clipboard icon button, `Glyph`, a host icon hidden from screen readers, and `AgentBridgeIcon`, the Freelens marketplace listing icon (two linked arcs around a spark on a teal rounded square) shared by the sidebar, Ask menu item, and dialog header. It passes raw SVG to the host `Icon`; inline fills preserve the marketplace brand colors against the host's `currentColor` icon rule.
 - `src/renderer/page-model.ts`
   - React-free view logic for the page: which declared files the explorer lists under which heading (`groupEditors`), the default selection, the shortened workspace path, and whether a capability has run (`capabilityProgress`).
 - `src/renderer/ask-prompt.ts`
   - React-free Ask AgentBridge target and starter-prompt wording for Pods, Deployments, and Events: the subject label and default prompt are derived only from object identity, or for an Event from the involved object plus its reason and message. `askTarget` returns `undefined` when the object kind or name is empty or an Event has no message.
 - `src/renderer/ask-agentbridge-menu.tsx`
-  - Adapters from the host's `Pod`, `Deployment`, and `KubeEvent` models to `AskSubject`, and the generic **Ask AgentBridge** menu item: AI spark icon, toolbar tooltip, click opens the shared dialog state, and invalid Events render nothing.
+  - Adapters from the host's `Pod`, `Deployment`, and `KubeEvent` models to `AskSubject`, and the generic **Ask AgentBridge** menu item: marketplace icon, toolbar tooltip, click opens the shared dialog state, and invalid Events render nothing.
 - `src/renderer/ask-agentbridge-state.ts`
   - Module-level observable `askDialog` holding only the current Ask target, shared by the resource menu items and the cluster-frame dialog; opening sets it and closing clears it.
 - `src/renderer/ask-agentbridge-flow.ts`

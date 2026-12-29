@@ -2,12 +2,23 @@ import { Renderer } from "@freelensapp/extensions";
 
 import type { ComponentProps } from "react";
 
-// The AgentBridge mark: an AI spark inside a speech bubble, so the icon reads
-// as asking an AI rather than as a terminal action. One 24×24 filled mark in
-// `currentColor`; the host's Icon renders the raw SVG and gives it the host
-// color, size, tooltip and interactive states.
-const AGENTBRIDGE_ICON_SVG =
-  '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M5.5 2.5H18.5A4 4 0 0 1 22.5 6.5V14.5A4 4 0 0 1 18.5 18.5H12.2L7.5 22.2V18.5H5.5A4 4 0 0 1 1.5 14.5V6.5A4 4 0 0 1 5.5 2.5ZM5.5 4.8A1.7 1.7 0 0 0 3.8 6.5V14.5A1.7 1.7 0 0 0 5.5 16.2H9.8V17.4L11.2 16.2H18.5A1.7 1.7 0 0 0 20.2 14.5V6.5A1.7 1.7 0 0 0 18.5 4.8H5.5Z"/><path d="M12 5.6C12.55 8.6 13.9 9.95 16.9 10.5C13.9 11.05 12.55 12.4 12 15.4C11.45 12.4 10.1 11.05 7.1 10.5C10.1 9.95 11.45 8.6 12 5.6Z"/></svg>';
+// The AgentBridge mark from the Freelens marketplace listing icon: two linked
+// arcs around a four-point spark, on a teal rounded square. It is drawn as
+// inline SVG so the host Icon supplies sizing, tooltip, and interactive
+// states; the fills are inline styles because the host's `.Icon.svg svg *`
+// rule would otherwise replace them with `currentColor`.
+const WHITE_ARC_PATHS =
+  "M173.00 37.98 L167.00 38.57 L162.00 39.76 L155.00 42.62 L150.00 45.65 L145.00 49.79 L129.85 65.00 L127.74 69.00 L127.57 73.00 L128.54 76.00 L131.00 79.15 L135.00 81.26 L139.00 81.43 L142.00 80.45 L144.00 79.15 L162.00 61.67 L168.00 58.87 L174.00 57.94 L180.00 58.59 L185.00 60.54 L189.76 64.00 L193.32 68.00 L196.40 75.00 L197.02 81.00 L196.11 87.00 L193.30 93.00 L175.85 111.00 L174.54 113.00 L173.57 116.00 L173.74 120.00 L176.00 124.15 L179.00 126.45 L181.00 127.26 L185.00 127.43 L188.00 126.45 L191.00 124.21 L205.19 110.00 L211.25 102.00 L214.14 96.00 L216.24 89.00 L217.03 81.00 L216.41 73.00 L214.15 65.00 L211.27 59.00 L205.20 51.00 L199.00 45.66 L194.00 42.63 L187.00 39.77 L182.00 38.58 Z M69.00 127.74 L65.00 129.85 L49.79 145.00 L45.65 150.00 L42.62 155.00 L39.76 162.00 L38.57 167.00 L37.94 175.00 L38.75 183.00 L41.65 192.00 L45.66 199.00 L50.00 204.20 L56.00 209.33 L63.00 213.33 L72.00 216.24 L80.00 217.06 L89.00 216.24 L93.00 215.21 L100.00 212.35 L105.00 209.32 L110.00 205.19 L125.15 190.00 L127.26 186.00 L127.26 181.00 L125.15 177.00 L122.72 175.00 L120.00 173.74 L116.00 173.57 L113.00 174.55 L111.00 175.85 L93.00 193.30 L87.00 196.10 L81.00 197.05 L75.00 196.40 L70.00 194.45 L65.24 191.00 L61.68 187.00 L58.59 180.00 L57.94 174.00 L58.87 168.00 L61.67 162.00 L79.15 144.00 L80.46 142.00 L81.43 139.00 L81.26 135.00 L80.46 133.00 L78.00 129.85 L74.00 127.74 Z";
+const SPARK_PATH =
+  "M126.00 80.58 L124.03 83.00 L122.36 91.00 L119.29 100.00 L115.39 107.00 L112.12 111.00 L107.00 115.39 L100.00 119.29 L91.00 122.36 L82.00 124.47 L80.58 126.00 L80.41 128.00 L81.00 129.56 L83.00 130.95 L95.00 133.81 L102.00 136.64 L107.00 139.60 L111.00 142.87 L115.40 148.00 L119.29 155.00 L122.36 164.00 L124.47 173.00 L126.00 174.41 L128.00 174.59 L130.00 173.60 L130.94 172.00 L133.80 160.00 L136.63 153.00 L139.59 148.00 L142.85 144.00 L148.00 139.59 L155.00 135.69 L164.00 132.62 L173.00 130.52 L174.41 129.00 L174.59 127.00 L174.00 125.44 L172.00 124.03 L164.00 122.36 L153.00 118.35 L148.00 115.40 L144.00 112.13 L139.60 107.00 L135.70 100.00 L132.62 91.00 L130.52 82.00 L129.00 80.58 Z";
+
+const AGENTBRIDGE_ICON_SVG = [
+  '<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">',
+  '<rect width="256" height="256" rx="42" style="fill:#007d76"/>',
+  `<path fill-rule="evenodd" style="fill:#ffffff" d="${WHITE_ARC_PATHS}"/>`,
+  `<path fill-rule="evenodd" style="fill:#dcffbf" d="${SPARK_PATH}"/>`,
+  "</svg>",
+].join("");
 
 export function AgentBridgeIcon(props: Omit<ComponentProps<typeof Renderer.Component.Icon>, "material" | "svg">) {
   return <Renderer.Component.Icon {...props} svg={AGENTBRIDGE_ICON_SVG} />;

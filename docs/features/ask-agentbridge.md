@@ -12,10 +12,10 @@ cluster's provider before starting.
 
 - Pods, Deployments, and Events show it in their row menu and in their details
   toolbar.
-- The item uses AgentBridge's AI spark mark, a spark inside a speech bubble, and
-  the title **Ask AgentBridge**. The same mark is the cluster page's sidebar
-  icon and the dialog header icon. In a details toolbar the icon is interactive
-  and carries the **Ask AgentBridge** tooltip.
+- The item uses AgentBridge's marketplace icon, two linked arcs around a spark
+  on a teal rounded square, and the title **Ask AgentBridge**. The same icon is
+  the cluster page's sidebar icon and the dialog header icon. In a details
+  toolbar the icon is interactive and carries the **Ask AgentBridge** tooltip.
 - An Event only shows the item when its involved object has a non-empty kind and
   name and its message is not blank. Without those there is nothing useful to
   ask about, so the item renders nothing.
@@ -153,8 +153,9 @@ AgentBridge never stores the prompt or keeps prompt history.
   for Pods, Deployments, and Events.
 - `src/renderer/ask-agentbridge-menu.tsx` adapts the host's Pod, Deployment, and
   Event models into targets and renders the menu item.
-- `src/renderer/agentbridge-icon.tsx` holds the AI spark mark and wraps the host
-  `Icon` with it; the sidebar, resource action, and dialog header share it.
+- `src/renderer/agentbridge-icon.tsx` holds the marketplace icon mark and wraps
+  the host `Icon` with it; the sidebar, resource action, and dialog header share
+  it.
 - `src/renderer/ask-agentbridge-state.ts` holds the module-level observable
   target shared by the resource menu items and the cluster-frame dialog.
 - `src/renderer/ask-agentbridge-flow.ts` holds the React-free provider check,

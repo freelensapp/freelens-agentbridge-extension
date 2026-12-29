@@ -36,7 +36,7 @@ Decisions taken during the design interview:
 | 7   | Default prompt per kind?              | Yes: one default for Pod, one for Deployment, and one for Event                                                                        |
 | 8   | What happens to edited prompts?       | Nothing is saved; every dialog opens with the default prompt again and closing discards edits                                          |
 | 9   | Can the dialog change provider?       | Yes: a provider switcher saves the cluster's choice and checks it in place while keeping the prompt                                     |
-| 10  | What icon does the action use?        | AgentBridge's AI spark-in-a-speech-bubble mark, not the terminal glyph                                                                 |
+| 10  | What icon does the action use?        | AgentBridge's Freelens marketplace icon, two linked arcs around a spark on a teal rounded square, not the terminal glyph               |
 
 ### Consequences worth recording
 
@@ -211,11 +211,11 @@ export function askTarget(subject: AskSubject): AskTarget | undefined;
 Each registration is built with `Renderer.K8sApi.menuItemFor(...)` so the host
 checks the component against the registered kind, and wrapped with the existing
 `withMenuItemErrorBoundary`. The item renders the host's `MenuItem` with the
-AgentBridge AI spark icon and the title **Ask AgentBridge**; in a details
+AgentBridge marketplace icon and the title **Ask AgentBridge**; in a details
 toolbar the icon is interactive and carries the tooltip **Ask AgentBridge**.
-The same AI spark mark is the cluster page's sidebar icon and the dialog header
-icon. Clicking it opens the dialog through the shared target state and does not
-start anything.
+The same icon is the cluster page's sidebar icon and the dialog header icon.
+Clicking it opens the dialog through the shared target state and does not start
+anything.
 
 No `visible` computed is needed. The menu item stays available when the
 provider is missing or unset; the dialog explains that state and offers

@@ -57,7 +57,7 @@ describe("Ask AgentBridge menu item", () => {
     );
   });
 
-  it("renders the AgentBridge AI icon in a row, and as an interactive toolbar icon with a tooltip", () => {
+  it("renders the AgentBridge marketplace icon in a row, and as an interactive toolbar icon with a tooltip", () => {
     const MenuItem = createAskMenuItem(podAskSubject);
     const { container, rerender } = render(<MenuItem object={pod} />);
     const rowIcon = container.querySelector("[data-svg='true']");
