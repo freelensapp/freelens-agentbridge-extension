@@ -6,6 +6,11 @@ It does not add a new kind of session: it opens the same provider session as
 a Pod, Deployment, or Event as the CLI's first message, and lets you switch the
 cluster's provider before starting.
 
+![Demo: Ask AgentBridge on a crashing Pod in Freelens; the dialog switches provider and edits the prompt, then an OpenCode session diagnoses the missing DATABASE_URL](../images/ask-agentbridge-demo.gif)
+
+[Watch the 30-second captioned video](../videos/ask-agentbridge-social.mp4) ·
+[clean version](../videos/ask-agentbridge-social-clean.mp4).
+
 ## Where it appears
 
 **Ask AgentBridge** is a resource action, not a dock tab:
@@ -22,6 +27,8 @@ cluster's provider before starting.
 - Pods and Deployments always have an identity; no live state, manifest, events,
   or logs are read for the prompt. The agent fetches current state in the
   session.
+
+![The Ask AgentBridge item in a Pod's row menu](../images/ask-agentbridge-menu.png)
 
 Choosing the item opens a modal **Ask AgentBridge** dialog over the current
 page. It shows:
@@ -42,6 +49,8 @@ provider switcher is disabled.
 The starter prompt is never saved. Editing it does not change the default;
 closing the dialog discards the edit, and reopening it starts from the default
 again.
+
+![The Ask AgentBridge dialog with the provider switcher, OpenCode readiness, and editable starter prompt](../images/ask-agentbridge-dialog.png)
 
 ## Default prompts
 
@@ -72,6 +81,45 @@ Investigate {involved}. A recent event reported {reason}: {message}. Check the o
 
 With an empty reason, the second sentence reads
 `A recent event reported: {message}.`
+
+## Examples
+
+### Diagnose a crashing Pod
+
+Choose **Ask AgentBridge** from a Pod's row menu or details toolbar, switch to
+OpenCode if needed, and edit the prompt to:
+
+```text
+Why is Pod shop-demo/checkout-545c4dd787-clkxr failing? Check its events and container logs, then suggest a fix.
+```
+
+The agent runs read-only `kubectl` commands, reads events and logs, and
+explains the cause and suggested fix without changing the cluster. The
+[recorded demo](../videos/ask-agentbridge-social.mp4) shows this flow with a
+synthetic Pod whose container exits because `DATABASE_URL` is unset.
+
+![The OpenCode session opened by Ask AgentBridge, diagnosing the crash-looping checkout Pod](../images/ask-agentbridge-session.png)
+
+### Check a Deployment rollout
+
+From a Deployment's row menu or details toolbar, choose **Ask AgentBridge** and
+adjust the starter prompt, for example:
+
+```text
+Did the latest rollout of Deployment shop-demo/checkout degrade? Compare ReplicaSets, Pods, and recent events, then explain what to check next.
+```
+
+### Understand a warning Event
+
+From an Event's row menu or details toolbar, choose **Ask AgentBridge**. The
+prompt names the involved object and quotes the Event's reason and message:
+
+```text
+Investigate Pod shop-demo/checkout-545c4dd787-clkxr. A recent event reported BackOff: Back-off restarting failed container checkout in pod checkout-545c4dd787-clkxr. Check the object's current state and recent events, then explain what happened and what to do next.
+```
+
+Every prompt is editable before **Start**. Switching provider in the dialog
+keeps the edited prompt, and closing the dialog discards it.
 
 ## Dialog states
 

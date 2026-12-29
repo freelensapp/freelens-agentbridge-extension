@@ -15,6 +15,18 @@ workspace externally with **Reveal** (your file manager) or **Open in editor**
 (VS Code or a fork), next to **Open session**. The copy button beside the
 workspace path at the top of the page copies its full path.
 
+## Asking from a resource
+
+Pods, Deployments, and Events have an **Ask AgentBridge** action in their row
+menu and details toolbar. It opens a dialog that reuses the cluster's selected
+provider, lets you switch provider and check readiness in place, and prefills
+an editable starter prompt about that resource. **Start** prepares the chosen
+provider's workspace and opens a session with the prompt as its first message;
+switching provider in the dialog updates the cluster's remembered provider, the
+same as the switcher on the page. See
+[Ask AgentBridge](../features/ask-agentbridge.md), including the
+[demo video](../videos/ask-agentbridge-social.mp4).
+
 ## Instructions file: teach the agent about the cluster
 
 Every provider reads a Markdown instructions file at session start. The
