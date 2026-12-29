@@ -148,9 +148,8 @@ the dock with your prompt as its first message.
 ![Demo: Ask AgentBridge on a crashing Pod in Freelens; the dialog switches provider and edits the prompt, then an OpenCode session diagnoses the missing DATABASE_URL](docs/images/ask-agentbridge-demo.gif)
 
 _Recorded on Freelens 2.2.0 with OpenCode 2.7.0; the crashing
-`shop-demo/checkout` Pod is synthetic. [Watch the captioned
-video](docs/videos/ask-agentbridge-social.mp4) or the
-[clean version](docs/videos/ask-agentbridge-social-clean.mp4)._
+`shop-demo/checkout` Pod is synthetic.
+[Watch the 30-second video](docs/videos/ask-agentbridge-social.mp4)._
 
 ### An incident, end to end
 

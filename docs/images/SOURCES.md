@@ -37,4 +37,3 @@ OpenCode thinking time was cut, with the answer played in real time.
 | `ask-agentbridge-session.png` | The OpenCode session it started, with the diagnosis and suggested fix, full window |
 | `ask-agentbridge-social-cover.png` | Title card for the social video |
 | `../videos/ask-agentbridge-social.mp4` | The 30-second captioned 1600 × 900 social video |
-| `../videos/ask-agentbridge-social-clean.mp4` | The same video without captions |

@@ -8,8 +8,7 @@ cluster's provider before starting.
 
 ![Demo: Ask AgentBridge on a crashing Pod in Freelens; the dialog switches provider and edits the prompt, then an OpenCode session diagnoses the missing DATABASE_URL](../images/ask-agentbridge-demo.gif)
 
-[Watch the 30-second captioned video](../videos/ask-agentbridge-social.mp4) ·
-[clean version](../videos/ask-agentbridge-social-clean.mp4).
+[Watch the 30-second video](../videos/ask-agentbridge-social.mp4).
 
 ## Where it appears
 
