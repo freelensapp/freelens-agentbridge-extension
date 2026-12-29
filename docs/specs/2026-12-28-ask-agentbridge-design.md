@@ -31,10 +31,12 @@ Decisions taken during the design interview:
 | 2   | Which resources get the action?       | Pods, Deployments, and Events                                                                                                          |
 | 3   | What do Pod and Deployment prompts say? | Only the object's identity: kind, namespace, and name; the agent queries live state itself                                           |
 | 4   | New session or continue one?          | Always a fresh session in a new terminal tab                                                                                          |
-| 5   | When the provider is not ready?       | Show its status in the dialog, disable **Start**, and offer **Open AgentBridge** to choose or install a provider on the existing page  |
+| 5   | When the provider is not ready?       | Show its status in the dialog, disable **Start**, let the user switch provider in place, and offer **Open AgentBridge** for the page's installation guide and retry |
 | 6   | What does an Event refer to?          | Its involved object; the default prompt also contains the event's reason and message                                                  |
 | 7   | Default prompt per kind?              | Yes: one default for Pod, one for Deployment, and one for Event                                                                        |
 | 8   | What happens to edited prompts?       | Nothing is saved; every dialog opens with the default prompt again and closing discards edits                                          |
+| 9   | Can the dialog change provider?       | Yes: a provider switcher saves the cluster's choice and checks it in place while keeping the prompt                                     |
+| 10  | What icon does the action use?        | AgentBridge's AI spark-in-a-speech-bubble mark, not the terminal glyph                                                                 |
 
 ### Consequences worth recording
 
@@ -42,9 +44,10 @@ Decisions taken during the design interview:
   provider check, workspace preparation, terminal tab, and inherited
   `KUBECONFIG` as **Open session** on the page. Closing the terminal tab ends
   the session, as before.
-- **Provider setup has one home.** The dialog never picks or installs a
-  provider. It uses the cluster's selected provider and sends an unready user
-  to the AgentBridge page, which already owns that flow.
+- **Provider selection is shared.** The dialog switches the cluster's provider
+  in place and saves it through the same selection store as the AgentBridge
+  page. It never installs a CLI; **Open AgentBridge** still reaches the page's
+  workspace explorer, retry check, and installation guide.
 - **Events are the one exception to identity-only prompts.** An Event's own
   name is usually generated, while its reason and message and the object it
   points at are the useful clues. The prompt remains editable, so the user can
@@ -58,8 +61,8 @@ Decisions taken during the design interview:
 
 ### Out of scope
 
-Other built-in kinds · custom resources · multi-object selections · choosing a
-provider inside the dialog · prompt history or per-object saved prompts ·
+Other built-in kinds · custom resources · multi-object selections · installing
+a provider CLI from the dialog · prompt history or per-object saved prompts ·
 session status, notifications, or transcripts · continuing an earlier session ·
 dock tabs · changes to the main process or IPC contract.
 
@@ -71,10 +74,12 @@ dock tabs · changes to the main process or IPC contract.
 2. Choosing it opens a modal **Ask AgentBridge** dialog over the current page.
    It shows:
    - the target, for example `About Pod shop/checkout`;
-   - the cluster's selected provider and its readiness;
+   - a provider switcher for all five providers, showing the cluster's selected
+     provider and its readiness;
    - a labeled, editable multiline prompt containing the default for the
      target;
-   - **Cancel** and **Start** buttons.
+   - **Cancel** and **Start** buttons, plus **Open AgentBridge** when the
+     provider cannot start a session.
 3. The user leaves the default prompt as it is or edits it, then presses
    **Start**.
 4. **Start** prepares the provider's workspace and opens a new terminal tab
@@ -131,15 +136,17 @@ contains are kept.
 | Ready                         | `Claude Code v<version>`                                              | Enabled unless the trimmed prompt is empty | **Cancel** or **Start**                                        |
 | Starting                      | Provider line stays visible                                            | Waiting, disabled                          | Dialog closes on success; inline error on failure              |
 
-**Open AgentBridge** closes the dialog and navigates to the cluster's
-AgentBridge page, where the user can choose a provider, retry the check, or
-open the installation guide. It does not choose a provider on the user's
-behalf.
+Choosing another provider in the dialog saves it for the cluster, the same as
+the switcher on the AgentBridge page, and checks its readiness in place; the
+prompt edit is kept. **Open AgentBridge** closes the dialog and navigates to
+the cluster's AgentBridge page for the workspace explorer, retrying the check,
+or the installation guide. The dialog never installs a provider CLI.
 
-While **Start** is in progress, the prompt field, **Start**, and **Cancel** are
-disabled. Closing the dialog through the host (Escape or a click outside) does
-not cancel a launch already in flight. If such a launch fails after the dialog
-is gone, a host error notification reports it; a second launch cannot start.
+While **Start** is in progress, the provider switcher, prompt field, **Start**,
+and **Cancel** are disabled. Closing the dialog through the host (Escape or a
+click outside) does not cancel a launch already in flight. If such a launch
+fails after the dialog is gone, a host error notification reports it; a second
+launch cannot start.
 
 ## 4. Domain language
 
@@ -204,10 +211,11 @@ export function askTarget(subject: AskSubject): AskTarget | undefined;
 Each registration is built with `Renderer.K8sApi.menuItemFor(...)` so the host
 checks the component against the registered kind, and wrapped with the existing
 `withMenuItemErrorBoundary`. The item renders the host's `MenuItem` with the
-AgentBridge terminal icon and the title **Ask AgentBridge**; in a details
+AgentBridge AI spark icon and the title **Ask AgentBridge**; in a details
 toolbar the icon is interactive and carries the tooltip **Ask AgentBridge**.
-Clicking it opens the dialog through the shared target state and does not start
-anything.
+The same AI spark mark is the cluster page's sidebar icon and the dialog header
+icon. Clicking it opens the dialog through the shared target state and does not
+start anything.
 
 No `visible` computed is needed. The menu item stays available when the
 provider is missing or unset; the dialog explains that state and offers
@@ -223,10 +231,10 @@ Three small units keep this feature out of the page state:
   as the Ask AI dialog: the menu item unmounts with its menu, while the dialog is
   a sibling in the cluster frame.
 - **`src/renderer/ask-agentbridge-dialog.tsx`** plus a CSS module — the host
-  `Dialog` with an accessible label, target line, provider readiness line,
-  textarea labeled **Prompt**, and the **Cancel**, **Open AgentBridge**, and
-  **Start** buttons. Styles use the host theme variables and match the
-  existing page's visual language.
+  `Dialog` with an accessible label, target line, shared `ProviderSwitcher`,
+  provider readiness line, textarea labeled **Prompt**, and the **Cancel**,
+  **Open AgentBridge**, and **Start** buttons. Styles use the host theme
+  variables and match the existing page's visual language.
 - **`src/renderer/index.tsx`** — a `clusterFrameComponents` entry rendering the
   dialog inside the extension's existing `ErrorBoundary`. It receives the
   extension instance so **Open AgentBridge** can close the dialog and call
@@ -243,6 +251,11 @@ Provider readiness loads whenever the dialog opens:
 2. Call the existing `get-selected-provider` IPC channel.
 3. If a provider was returned, call the existing `check-provider` channel.
 4. Ignore any result whose dialog target has since changed or closed.
+
+Switching provider in the dialog calls the existing `set-selected-provider`
+channel best-effort, shows the new provider as checking, and calls
+`check-provider` for it; a stale check from the previous provider is ignored
+and the prompt stays as edited.
 
 No new IPC channel or main-process handler is needed. The dialog uses the
 existing provider registry and `isProbeTimeout` wording for error hints.
@@ -316,8 +329,8 @@ feature documentation.
 | Situation                                           | Behaviour                                                                 |
 | --------------------------------------------------- | ------------------------------------------------------------------------- |
 | Event has no involved object kind/name or message    | Ask AgentBridge item is not rendered for that Event                       |
-| Provider checking                                    | Dialog shows checking; Start disabled                                     |
-| No provider selected, missing CLI, or probe error    | Dialog shows status; Start disabled; Open AgentBridge navigates to page    |
+| Provider checking or switching                      | Dialog shows checking; Start disabled; prompt preserved                   |
+| No provider selected, missing CLI, or probe error    | Dialog shows status; Start disabled; switcher changes provider in place; Open AgentBridge navigates to page |
 | Prompt empty or whitespace                           | Start disabled                                                            |
 | Workspace preparation fails                          | Inline error in dialog; Start enabled again; prompt preserved              |
 | Terminal creation or command send fails              | Inline error in dialog; Start enabled again; prompt preserved              |
@@ -354,7 +367,9 @@ the host surface they need.
   icon; error boundary hides the item on render failure.
 - **`src/renderer/ask-agentbridge-dialog.test.tsx`** — default prompt prefilled
   and editable; empty/whitespace prompt disables Start; provider checking,
-  unselected, missing, error, and ready states; **Open AgentBridge** closes and
+  unselected, missing, error, and ready states; switching provider in place
+  saves the selection, rechecks readiness, preserves the prompt, ignores stale
+  checks, and launches with the new provider; **Open AgentBridge** closes and
   navigates; **Cancel** closes without launching; **Start** prepares the
   workspace and launches with the edited prompt, closes on success, keeps the
   prompt and shows an error on failure; reopening resets to the default.
@@ -429,3 +444,6 @@ green.
   remains the interface.
 - The feature relies on each provider CLI's initial-prompt argument; a CLI
   version that changes or lacks that argument needs a provider registry update.
+- A cluster's first terminal may download Freelens' version-matched kubectl
+  before the shell starts; the host's command send queues the launch command
+  and flushes it when the shell is ready.

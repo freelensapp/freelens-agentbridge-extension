@@ -25,6 +25,20 @@ export type AskProviderState =
   | { readonly status: "missing"; readonly provider: AgentBridgeProvider }
   | { readonly status: "error"; readonly provider?: AgentBridgeProvider; readonly error: string };
 
+export async function checkAskProvider(
+  clusterId: string,
+  providerId: string,
+  isCurrent: () => boolean,
+): Promise<AskProviderState | undefined> {
+  const provider = getAgentBridgeProvider(providerId);
+  const check = await invoke(ipcChannels.checkProvider, provider.id);
+
+  if (!isCurrent()) return undefined;
+  if (check.status === "missing") return { status: "missing", provider };
+  if (check.status === "error") return { status: "error", provider, error: check.error };
+  return { status: "ready", clusterId, provider, version: check.version };
+}
+
 export async function loadAskProvider(
   clusterId: string,
   isCurrent: () => boolean,
@@ -38,12 +52,17 @@ export async function loadAskProvider(
   const provider = getAgentBridgeProvider(selected);
   onProvider(provider);
 
-  const check = await invoke(ipcChannels.checkProvider, provider.id);
+  return checkAskProvider(clusterId, provider.id, isCurrent);
+}
 
-  if (!isCurrent()) return undefined;
-  if (check.status === "missing") return { status: "missing", provider };
-  if (check.status === "error") return { status: "error", provider, error: check.error };
-  return { status: "ready", clusterId, provider, version: check.version };
+// Best-effort, like the page's provider selection store: a failed save leaves
+// the choice in force for this dialog and session.
+export async function saveAskProvider(clusterId: string, providerId: string): Promise<void> {
+  try {
+    await invoke(ipcChannels.setSelectedProvider, clusterId, providerId);
+  } catch {
+    // The dialog still checks and launches the provider that was chosen.
+  }
 }
 
 export interface LaunchAskSessionOptions {

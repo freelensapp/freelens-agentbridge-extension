@@ -5,6 +5,7 @@ declare const classNames: {
   readonly title: "title";
   readonly target: "target";
   readonly body: "body";
+  readonly providerSwitcher: "providerSwitcher";
   readonly providerRow: "providerRow";
   readonly statusDot: "statusDot";
   readonly provider: "provider";

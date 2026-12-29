@@ -1,13 +1,21 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useEffect, useRef, useState } from "react";
+import { agentBridgeProviders, getAgentBridgeProvider } from "../common/agentbridge-providers";
+import { AgentBridgeIcon } from "./agentbridge-icon";
 import styles from "./ask-agentbridge-dialog.module.scss";
-import { askLaunch, launchAskSession, loadAskProvider } from "./ask-agentbridge-flow";
+import {
+  askLaunch,
+  checkAskProvider,
+  launchAskSession,
+  loadAskProvider,
+  saveAskProvider,
+} from "./ask-agentbridge-flow";
 import { askDialog } from "./ask-agentbridge-state";
-import { Glyph } from "./glyph";
+import { ProviderSwitcher } from "./bridge-header";
 import { isProbeTimeout } from "./page-model";
 
-import type { AgentBridgeProvider } from "../common/agentbridge-providers";
+import type { AgentBridgeProvider, AgentBridgeProviderId } from "../common/agentbridge-providers";
 import type { AskProviderState } from "./ask-agentbridge-flow";
 import type { AskTarget } from "./ask-prompt";
 
@@ -55,6 +63,10 @@ const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogConten
   const [providerState, setProviderState] = useState<AskProviderState>({ status: "checking" });
   const [error, setError] = useState<string>();
   const mountedRef = useRef(true);
+  const checkTokenRef = useRef(0);
+  const trimmedPrompt = prompt.trim();
+  const busy = askLaunch.inFlight;
+  const canStart = providerState.status === "ready" && trimmedPrompt.length > 0 && !busy;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -65,9 +77,9 @@ const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogConten
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
+    const token = ++checkTokenRef.current;
     let provider: AgentBridgeProvider | undefined;
-    const isCurrent = () => !cancelled && askDialog.target === target;
+    const isCurrent = () => mountedRef.current && askDialog.target === target && checkTokenRef.current === token;
     const clusterId = Renderer.Catalog.getActiveCluster()?.id;
 
     if (!clusterId) {
@@ -87,14 +99,35 @@ const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogConten
       });
 
     return () => {
-      cancelled = true;
+      checkTokenRef.current++;
     };
   }, [target]);
 
+  function chooseProvider(providerId: AgentBridgeProviderId) {
+    if (busy) return;
+
+    const clusterId = Renderer.Catalog.getActiveCluster()?.id;
+
+    if (!clusterId) return;
+
+    const provider = getAgentBridgeProvider(providerId);
+    const token = ++checkTokenRef.current;
+    const isCurrent = () => mountedRef.current && askDialog.target === target && checkTokenRef.current === token;
+
+    setProviderState({ status: "checking", provider });
+    setError(undefined);
+    void saveAskProvider(clusterId, provider.id);
+    void checkAskProvider(clusterId, provider.id, isCurrent)
+      .then((state) => {
+        if (state && isCurrent()) setProviderState(state);
+      })
+      .catch((caught: unknown) => {
+        if (isCurrent()) setProviderState({ status: "error", provider, error: describeError(caught) });
+      });
+  }
+
   async function start() {
     if (providerState.status !== "ready") return;
-
-    const trimmedPrompt = prompt.trim();
 
     if (!trimmedPrompt || !askLaunch.begin()) return;
 
@@ -128,15 +161,11 @@ const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogConten
     navigate();
   }
 
-  const trimmedPrompt = prompt.trim();
-  const busy = askLaunch.inFlight;
-  const canStart = providerState.status === "ready" && trimmedPrompt.length > 0 && !busy;
-
   return (
     <div className={styles.dialog} role="dialog" aria-label="Ask AgentBridge">
       <div className={styles.header}>
         <span className={styles.mark} aria-hidden>
-          <Glyph material="terminal" />
+          <AgentBridgeIcon />
         </span>
         <div>
           <h2 className={styles.title}>Ask AgentBridge</h2>
@@ -145,6 +174,21 @@ const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogConten
       </div>
 
       <div className={styles.body}>
+        <div className={styles.field}>
+          <span className={styles.label} aria-hidden>
+            Provider
+          </span>
+          <ProviderSwitcher
+            providers={agentBridgeProviders}
+            selectedId={providerState.status === "unselected" ? undefined : providerState.provider?.id}
+            onSelect={chooseProvider}
+            disabled={busy}
+            name="ask-agentbridge-provider"
+            legend="Provider"
+            className={styles.providerSwitcher}
+          />
+        </div>
+
         <div className={styles.providerRow}>
           <span className={styles.statusDot} data-status={providerState.status} aria-hidden />
           <span className={styles.provider} role="status">

@@ -1,11 +1,12 @@
 import { type Common, Renderer } from "@freelensapp/extensions";
+import { AgentBridgeIcon } from "./agentbridge-icon";
 import { askDialog } from "./ask-agentbridge-state";
 import { askTarget } from "./ask-prompt";
 
 import type { AskSubject } from "./ask-prompt";
 
 const {
-  Component: { Icon, MenuItem },
+  Component: { MenuItem },
 } = Renderer;
 
 type KubeObject = Renderer.K8sApi.KubeObject;
@@ -50,8 +51,7 @@ export function createAskMenuItem<K extends KubeObject>(subjectOf: (object: K) =
 
     return (
       <MenuItem onClick={() => askDialog.open(target)}>
-        <Icon
-          material="terminal"
+        <AgentBridgeIcon
           interactive={toolbar}
           tooltip={toolbar ? "Ask AgentBridge" : undefined}
           aria-label={toolbar ? "Ask AgentBridge" : undefined}

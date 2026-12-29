@@ -26,22 +26,22 @@ describe("createRendererLaunchDeps", () => {
 
     expect(createTerminalTabMock).toHaveBeenCalledWith({ title: "Ask AgentBridge" });
     expect(sendCommandMock).toHaveBeenCalledWith("echo hi", { tabId: "tab-1", enter: true });
-    expect(getTerminalApiMock).toHaveBeenCalledWith("tab-1");
   });
 
-  it("rejects when the host queued the command without a ready shell", async () => {
+  it("accepts a command queued while the shell is still starting", async () => {
     getTerminalApiMock.mockReturnValue({ isReady: false } as never);
 
-    await expect(createRendererLaunchDeps().sendCommand("echo hi", { tabId: "tab-1", enter: true })).rejects.toThrow(
-      "The terminal shell did not become ready.",
-    );
+    await expect(
+      createRendererLaunchDeps().sendCommand("echo hi", { tabId: "tab-1", enter: true }),
+    ).resolves.toBeUndefined();
+    expect(getTerminalApiMock).not.toHaveBeenCalled();
   });
 
-  it("rejects when the terminal has no connection", async () => {
-    getTerminalApiMock.mockReturnValue(undefined);
+  it("propagates a command send failure", async () => {
+    sendCommandMock.mockRejectedValue(new Error("no terminal"));
 
     await expect(createRendererLaunchDeps().sendCommand("echo hi", { tabId: "tab-1", enter: true })).rejects.toThrow(
-      "The terminal shell did not become ready.",
+      "no terminal",
     );
   });
 });

@@ -57,18 +57,20 @@ describe("Ask AgentBridge menu item", () => {
     );
   });
 
-  it("renders the terminal icon in a row, and as an interactive toolbar icon with a tooltip", () => {
+  it("renders the AgentBridge AI icon in a row, and as an interactive toolbar icon with a tooltip", () => {
     const MenuItem = createAskMenuItem(podAskSubject);
     const { container, rerender } = render(<MenuItem object={pod} />);
-    const rowIcon = container.querySelector("[data-material='terminal']");
+    const rowIcon = container.querySelector("[data-svg='true']");
 
+    expect(rowIcon?.getAttribute("data-material")).toBeNull();
     expect(rowIcon?.getAttribute("data-interactive")).toBeNull();
     expect(rowIcon?.getAttribute("data-tooltip")).toBeNull();
     expect(rowIcon?.getAttribute("aria-hidden")).toBe("true");
 
     rerender(<MenuItem object={pod} toolbar />);
-    const toolbarIcon = container.querySelector("[data-material='terminal']");
+    const toolbarIcon = container.querySelector("[data-svg='true']");
 
+    expect(toolbarIcon?.getAttribute("data-material")).toBeNull();
     expect(toolbarIcon?.getAttribute("data-interactive")).toBe("true");
     expect(toolbarIcon?.getAttribute("data-tooltip")).toBe("Ask AgentBridge");
     expect(toolbarIcon?.getAttribute("aria-label")).toBe("Ask AgentBridge");
@@ -155,8 +157,9 @@ describe("Ask AgentBridge menu item", () => {
     ];
 
     for (const { container, unmount } of renders) {
-      const icon = container.querySelector("[data-material='terminal']");
+      const icon = container.querySelector("[data-svg='true']");
 
+      expect(icon?.getAttribute("data-material")).toBeNull();
       expect(icon?.getAttribute("data-interactive")).toBe("true");
       expect(icon?.getAttribute("data-tooltip")).toBe("Ask AgentBridge");
       expect(icon?.getAttribute("aria-label")).toBe("Ask AgentBridge");

@@ -80,6 +80,11 @@ $error-text: color-mix(
   }
 }
 
+.providerSwitcher {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
 .providerRow {
   display: flex;
   align-items: center;

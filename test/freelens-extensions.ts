@@ -31,6 +31,7 @@ class Ipc {
 function Icon(props: Record<string, any>) {
   const {
     material,
+    svg,
     tooltip,
     interactive,
     className,
@@ -44,6 +45,7 @@ function Icon(props: Record<string, any>) {
     "aria-hidden": ariaHidden,
     "aria-label": ariaLabel,
     "data-material": material,
+    "data-svg": typeof svg === "string" ? "true" : undefined,
     "data-tooltip": typeof tooltip === "string" ? tooltip : undefined,
     "data-interactive": interactive ? "true" : undefined,
     onClick,

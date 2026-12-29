@@ -17,10 +17,11 @@ export interface LaunchSessionOptions {
 }
 
 // Opens a titled terminal tab and sends the boot command to it. The host's
-// `sendCommand` waits for that tab's shell to be ready before it types, so the
-// command is not lost to a terminal that is still starting. The session is
-// plain interactive; the user drives the CLI themselves. An optional starter
-// prompt becomes the CLI's first message.
+// `sendCommand` waits for that tab's shell to be ready and, if it is still
+// starting (for example while Freelens downloads the cluster's kubectl), queues
+// the command in the terminal API, which flushes it on the shell's first ready.
+// The session is plain interactive; the user drives the CLI themselves. An
+// optional starter prompt becomes the CLI's first message.
 export async function launchProviderSession(deps: LaunchSessionDeps, options: LaunchSessionOptions): Promise<void> {
   try {
     const tabId = deps.createTerminalTab({ title: options.title }).id;

@@ -47,9 +47,9 @@ describe("launchProviderSession", () => {
     );
   });
 
-  // The host's sendCommand resolves once the shell is ready and the command is
-  // typed; the button stays busy until then.
-  it("settles only after the host has sent the command", async () => {
+  // The host's sendCommand resolves once the command is sent or queued for a
+  // shell that is still starting; the button stays busy until then.
+  it("settles only after the host has sent or queued the command", async () => {
     let finishSending!: () => void;
     const { deps } = createDeps(() => new Promise<void>((resolve) => (finishSending = resolve)));
     const onSettled = vi.fn();

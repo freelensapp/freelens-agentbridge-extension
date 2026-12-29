@@ -1,10 +1,10 @@
 # Ask AgentBridge
 
 Ask AgentBridge starts a session from the resource you are already looking at.
-It does not add a new kind of session or another place to configure a provider:
-it opens the same provider session as **Open session** on the AgentBridge page,
-with an editable starter prompt about a Pod, Deployment, or Event as the CLI's
-first message.
+It does not add a new kind of session: it opens the same provider session as
+**Open session** on the AgentBridge page, with an editable starter prompt about
+a Pod, Deployment, or Event as the CLI's first message, and lets you switch the
+cluster's provider before starting.
 
 ## Where it appears
 
@@ -12,9 +12,10 @@ first message.
 
 - Pods, Deployments, and Events show it in their row menu and in their details
   toolbar.
-- The item uses the AgentBridge terminal icon and the title **Ask AgentBridge**.
-  In a details toolbar the icon is interactive and carries the **Ask AgentBridge**
-  tooltip.
+- The item uses AgentBridge's AI spark mark, a spark inside a speech bubble, and
+  the title **Ask AgentBridge**. The same mark is the cluster page's sidebar
+  icon and the dialog header icon. In a details toolbar the icon is interactive
+  and carries the **Ask AgentBridge** tooltip.
 - An Event only shows the item when its involved object has a non-empty kind and
   name and its message is not blank. Without those there is nothing useful to
   ask about, so the item renders nothing.
@@ -27,10 +28,16 @@ page. It shows:
 
 - the target, as `About Pod shop/checkout`, `About Deployment shop/checkout`, or
   the Event's involved object;
-- the cluster's selected provider and its readiness;
+- a provider switcher for all five providers, showing the cluster's selected
+  provider and its readiness;
 - an editable **Prompt** field with the starter prompt;
 - **Cancel**, **Start**, and, when the provider cannot start a session,
   **Open AgentBridge**.
+
+Choosing another provider in the dialog saves it for the cluster, the same as
+the switcher on the AgentBridge page, and checks its readiness in place. The
+prompt edit is kept when switching providers. While a launch is in flight the
+provider switcher is disabled.
 
 The starter prompt is never saved. Editing it does not change the default;
 closing the dialog discards the edit, and reopening it starts from the default
@@ -78,8 +85,9 @@ With an empty reason, the second sentence reads
 | Starting                         | Provider line stays visible                            | Waiting, disabled                         | Closes on success; inline error on failure                       |
 
 **Open AgentBridge** closes the dialog and navigates to the cluster's
-AgentBridge page, which owns provider selection, retrying the version check,
-and the installation guide. The dialog never chooses or installs a provider.
+AgentBridge page for the workspace explorer, retrying the version check, and
+the installation guide. The dialog switches between the supported providers
+and checks them in place, but it never installs a provider CLI.
 
 When the provider is ready, **Start** prepares its workspace and launches a
 fresh session in a new terminal tab titled
@@ -90,13 +98,17 @@ dialog closes and the host selects the new terminal tab.
 
 If workspace preparation or the terminal launch fails while the dialog is open,
 the dialog shows the error inline, re-enables **Start**, and preserves the
-edited prompt. A terminal whose shell does not report ready after the host's
-command send also counts as a failed launch. While **Start** is in flight, the
-prompt field, **Start**, and **Cancel** are disabled, and reopening the dialog
-does not clear that busy guard. Closing the dialog through the host (Escape, a
-click outside, or navigation) does not cancel a launch already in flight; a
-failure that arrives after the dialog is gone becomes a host error
-notification. A second launch cannot start until the first launch settles.
+edited prompt. The host's command send resolves when the shell is ready or,
+after its 10-second wait, when the command is queued in the terminal API for
+the shell's first ready. A cluster's first terminal may spend that time
+downloading its version-matched kubectl; the queued launch command still runs
+once the shell starts, so a slow shell preparation is not reported as a launch
+failure. While **Start** is in flight, the provider switcher, prompt field,
+**Start**, and **Cancel** are disabled, and reopening the dialog does not clear
+that busy guard. Closing the dialog through the host (Escape, a click outside,
+or navigation) does not cancel a launch already in flight; a failure that
+arrives after the dialog is gone becomes a host error notification. A second
+launch cannot start until the first launch settles.
 
 ## Launching with an initial prompt
 
@@ -141,20 +153,24 @@ AgentBridge never stores the prompt or keeps prompt history.
   for Pods, Deployments, and Events.
 - `src/renderer/ask-agentbridge-menu.tsx` adapts the host's Pod, Deployment, and
   Event models into targets and renders the menu item.
+- `src/renderer/agentbridge-icon.tsx` holds the AI spark mark and wraps the host
+  `Icon` with it; the sidebar, resource action, and dialog header share it.
 - `src/renderer/ask-agentbridge-state.ts` holds the module-level observable
   target shared by the resource menu items and the cluster-frame dialog.
-- `src/renderer/ask-agentbridge-flow.ts` holds the React-free provider check
-  and launch workflows, plus the module-level in-flight launch guard shared by
-  dialog instances.
+- `src/renderer/ask-agentbridge-flow.ts` holds the React-free provider check,
+  provider save, and launch workflows, plus the module-level in-flight launch
+  guard shared by dialog instances.
 - `src/renderer/ask-agentbridge-dialog.tsx` and its CSS module render the host
-  `Dialog`, load the selected provider and its check through the existing IPC
-  channels, and run the existing launch preparation and terminal launch.
+  `Dialog`, the shared `ProviderSwitcher`, the selected provider's check through
+  the existing IPC channels, and the existing launch preparation and terminal
+  launch.
 - `src/renderer/index.tsx` registers the three resource menu items and the
   cluster-frame dialog, each inside the extension's error boundary.
 - `src/common/agentbridge-providers.ts` declares each provider's
   `initialPrompt` shape; `src/renderer/get-launch-command.ts` and
   `src/renderer/launch-session.ts` append and quote it. `renderer-launch.ts`
-  confirms the terminal shell reported ready after the host's command send.
+  forwards the host's command send, which delivers or queues the launch command
+  until the terminal shell is ready.
 
 The feature adds no main-process handler, IPC channel, persistence, or host
 version requirement. It uses the resource menu registrations, a cluster-frame
@@ -173,3 +189,8 @@ component, and the host's `Dialog`, all available at the extension's Freelens
   terminal remains the interface.
 - The feature depends on each provider CLI's initial-prompt argument. A CLI
   version that changes or lacks that argument needs a provider registry update.
+- A cluster's first terminal may download Freelens' version-matched kubectl
+  before the shell starts; the launch command waits in the terminal API and
+  runs when the shell is ready. Set the cluster's **Path to kubectl binary** or
+  turn off **Download kubectl binaries** in Freelens preferences to avoid the
+  download.

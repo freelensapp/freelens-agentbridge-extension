@@ -78,11 +78,11 @@ supported only by the 1.x releases of this extension.
 2. **Open a cluster** and click **Freelens Agent Bridge** in the sidebar.
 3. **Pick a provider** and press **Open session**.
 4. **Or ask about a resource.** In a Pod, Deployment, or Event's row menu or
-   details toolbar, choose **Ask AgentBridge**, edit the starter prompt if you
-   like, and press **Start**. It uses the same provider and workspace as **Open
-   session**, and opens the CLI in a fresh terminal tab with your prompt as its
-   first message. The prompt is not saved. See
-   [Ask AgentBridge](docs/features/ask-agentbridge.md).
+   details toolbar, choose **Ask AgentBridge**, switch the provider if you want
+   a different one, edit the starter prompt if you like, and press **Start**. It
+   uses the same workspace as **Open session**, and opens the CLI in a fresh
+   terminal tab with your prompt as its first message. The prompt is not saved.
+   See [Ask AgentBridge](docs/features/ask-agentbridge.md).
 
 Repeat on any other cluster: every workspace is independent.
 
@@ -190,12 +190,15 @@ the exact paths before removing anything.
 A session is a Freelens terminal tab, which already carries the cluster's
 `KUBECONFIG`. AgentBridge changes into the workspace and starts the CLI, and
 the agent picks up its instruction and guardrail files as it would in any
-project directory.
+project directory. The first terminal opened on a cluster may spend a moment
+downloading Freelens' version-matched `kubectl`; the session command waits in
+the terminal until the shell is ready.
 
 **Ask AgentBridge** uses the same session launch, provider check, workspace
 preparation, and terminal tab as **Open session**. The difference is that it
 starts the CLI with a starter prompt about the selected Pod, Deployment, or
-Event; see [Ask AgentBridge](docs/features/ask-agentbridge.md).
+Event, and lets you switch the cluster's provider in the dialog; see
+[Ask AgentBridge](docs/features/ask-agentbridge.md).
 
 ## Configuration
 

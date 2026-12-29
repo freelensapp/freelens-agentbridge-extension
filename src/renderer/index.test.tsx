@@ -16,7 +16,7 @@ vi.mock("./settings-page", () => ({
 import AgentBridgeRendererExtension from "./index";
 
 describe("AgentBridgeRendererExtension sidebar registration", () => {
-  it("registers the Freelens Agent Bridge menu item with the terminal icon", () => {
+  it("registers the Freelens Agent Bridge menu item with the AgentBridge AI icon", () => {
     const extension = new AgentBridgeRendererExtension({} as never);
 
     expect(extension.clusterPageMenus).toHaveLength(1);
@@ -32,7 +32,8 @@ describe("AgentBridgeRendererExtension sidebar registration", () => {
     const icon = menu.components.Icon({ className: "sidebar-icon" });
 
     expect(icon.type).toBe(Renderer.Component.Icon);
-    expect(icon.props).toMatchObject({ className: "sidebar-icon", material: "terminal" });
+    expect(icon.props).toMatchObject({ className: "sidebar-icon", svg: expect.stringContaining("<svg") });
+    expect(icon.props).not.toHaveProperty("material");
   });
 
   it("registers Ask AgentBridge on Pods, Deployments, and Events", () => {

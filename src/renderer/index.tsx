@@ -1,5 +1,6 @@
 import { Renderer } from "@freelensapp/extensions";
 import { computed } from "mobx";
+import { AgentBridgeIcon } from "./agentbridge-icon";
 import { AgentBridgePage } from "./agentbridge-page";
 import { AskAgentBridgeDialog } from "./ask-agentbridge-dialog";
 import { createAskMenuItem, deploymentAskSubject, eventAskSubject, podAskSubject } from "./ask-agentbridge-menu";
@@ -13,13 +14,8 @@ import { activateIpc, deactivateIpc } from "./ipc";
 import { ExtensionSettings } from "./settings-page";
 
 const {
-  Component: { Icon },
   K8sApi: { menuItemFor, Pod, Deployment, KubeEvent },
 } = Renderer;
-
-function AgentBridgeIcon(props: Renderer.Component.IconProps) {
-  return <Icon {...props} material="terminal" />;
-}
 
 export default class AgentBridgeRendererExtension extends Renderer.LensExtension {
   onActivate() {

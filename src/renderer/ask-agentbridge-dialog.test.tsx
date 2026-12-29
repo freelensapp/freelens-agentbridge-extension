@@ -54,11 +54,16 @@ async function openTarget(target = POD_TARGET) {
   await flushPromises();
 }
 
-function mockReady(provider = "claude", version = "2.1.0") {
-  invokeMock.mockImplementation((channel: string) => {
+function mockReady(provider = "claude", version = "2.1.0", versions: Record<string, string> = {}) {
+  invokeMock.mockImplementation((channel: string, ...args: unknown[]) => {
     if (channel === "get-selected-provider") return Promise.resolve(provider);
-    if (channel === "check-provider") return Promise.resolve({ status: "ready", version });
-    if (channel === "prepare-workspace") return Promise.resolve({ workdir: "/work/cluster-a/claude", seeded: false });
+    if (channel === "set-selected-provider") return Promise.resolve(undefined);
+    if (channel === "check-provider") {
+      return Promise.resolve({ status: "ready", version: versions[String(args[0])] ?? version });
+    }
+    if (channel === "prepare-workspace") {
+      return Promise.resolve({ workdir: `/work/cluster-a/${String(args[1])}`, seeded: false });
+    }
     return Promise.reject(new Error(`unexpected channel ${channel}`));
   });
 }
@@ -93,9 +98,12 @@ describe("AskAgentBridgeDialog", () => {
 
     await openTarget();
 
-    expect(screen.getByRole("dialog", { name: "Ask AgentBridge" })).toBeDefined();
+    const dialog = screen.getByRole("dialog", { name: "Ask AgentBridge" });
+    expect(dialog).toBeDefined();
     expect(screen.getByText("About Pod shop/checkout")).toBeDefined();
     expect(screen.getByText("Claude Code v2.1.0")).toBeDefined();
+    expect(dialog.querySelector("[data-svg='true']")).not.toBeNull();
+    expect(dialog.querySelector("[data-material='terminal']")).toBeNull();
 
     const prompt = screen.getByLabelText<HTMLTextAreaElement>("Prompt");
     expect(prompt.value).toBe(POD_PROMPT);
@@ -175,6 +183,7 @@ describe("AskAgentBridgeDialog", () => {
     await openTarget();
 
     expect(screen.getByText("No provider selected for this cluster")).toBeDefined();
+    expect(screen.getByRole("group", { name: "Provider" })).toBeDefined();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start" }).matches(":disabled")).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Open AgentBridge" }));
@@ -183,6 +192,94 @@ describe("AskAgentBridgeDialog", () => {
     expect(askDialog.target).toBeUndefined();
     expect(navigate).toHaveBeenCalledOnce();
     expect(launchMock).not.toHaveBeenCalled();
+  });
+
+  it("lets an unselected cluster pick a provider in the dialog", async () => {
+    invokeMock.mockImplementation((channel: string) => {
+      if (channel === "get-selected-provider") return Promise.resolve(null);
+      if (channel === "set-selected-provider") return Promise.resolve(undefined);
+      if (channel === "check-provider") return Promise.resolve({ status: "ready", version: "2.7.0" });
+      return Promise.reject(new Error(`unexpected channel ${channel}`));
+    });
+    renderDialog();
+    await openTarget();
+
+    const opencode = screen.getByRole<HTMLInputElement>("radio", { name: "OpenCode" });
+    fireEvent.click(opencode);
+    await flushPromises();
+
+    expect(opencode.checked).toBe(true);
+    expect(invokeMock).toHaveBeenCalledWith("set-selected-provider", "cluster-a", "opencode");
+    expect(invokeMock).toHaveBeenCalledWith("check-provider", "opencode");
+    await screen.findByText("OpenCode v2.7.0");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start" }).matches(":disabled")).toBe(false);
+  });
+
+  it("switches provider in the dialog, keeps the prompt, and launches with the new provider", async () => {
+    mockReady("claude", "2.1.0", { opencode: "2.7.0" });
+    renderDialog();
+    await openTarget();
+    await screen.findByText("Claude Code v2.1.0");
+
+    fireEvent.change(screen.getByLabelText("Prompt"), { target: { value: "  Check the pod  " } });
+    const opencode = screen.getByRole<HTMLInputElement>("radio", { name: "OpenCode" });
+    fireEvent.click(opencode);
+    await flushPromises();
+
+    expect(opencode.checked).toBe(true);
+    expect(invokeMock).toHaveBeenCalledWith("set-selected-provider", "cluster-a", "opencode");
+    expect(invokeMock).toHaveBeenCalledWith("check-provider", "opencode");
+    await screen.findByText("OpenCode v2.7.0");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Prompt").value).toBe("  Check the pod  ");
+
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await flushPromises();
+
+    expect(launchMock).toHaveBeenCalledTimes(1);
+    expect(launchMock.mock.calls[0][1]).toEqual({
+      workdir: "/work/cluster-a/opencode",
+      providerId: "opencode",
+      shell: "posix",
+      title: "OpenCode · Pod shop/checkout",
+      initialPrompt: "Check the pod",
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("ignores a provider check that finishes after switching to another provider", async () => {
+    const claudeCheck = deferred<{ status: "ready"; version: string }>();
+    const codexCheck = deferred<{ status: "ready"; version: string }>();
+    invokeMock.mockImplementation((channel: string, ...args: unknown[]) => {
+      if (channel === "get-selected-provider") return Promise.resolve("claude");
+      if (channel === "set-selected-provider") return Promise.resolve(undefined);
+      if (channel === "check-provider") {
+        if (args[0] === "claude") return claudeCheck.promise;
+        if (args[0] === "codex") return codexCheck.promise;
+      }
+      return Promise.reject(new Error(`unexpected channel ${channel}`));
+    });
+    renderDialog();
+    await openTarget();
+
+    expect(screen.getByText("Checking Claude Code…")).toBeDefined();
+    fireEvent.click(screen.getByRole("radio", { name: "OpenAI Codex CLI" }));
+    await flushPromises();
+    expect(screen.getByText("Checking OpenAI Codex CLI…")).toBeDefined();
+
+    await act(async () => {
+      codexCheck.resolve({ status: "ready", version: "0.167.0" });
+      await Promise.resolve();
+    });
+    await screen.findByText("OpenAI Codex CLI v0.167.0");
+
+    await act(async () => {
+      claudeCheck.resolve({ status: "ready", version: "2.1.0" });
+      await Promise.resolve();
+    });
+    await flushPromises();
+
+    expect(screen.getByText("OpenAI Codex CLI v0.167.0")).toBeDefined();
+    expect(screen.queryByText("Claude Code v2.1.0")).toBeNull();
   });
 
   it("explains a missing provider CLI and keeps Start disabled", async () => {
@@ -276,6 +373,7 @@ describe("AskAgentBridgeDialog", () => {
 
     expect(screen.getByText("Claude Code v2.1.0")).toBeDefined();
     expect(screen.getByLabelText<HTMLTextAreaElement>("Prompt").matches(":disabled")).toBe(true);
+    expect(screen.getByRole("radio", { name: "OpenAI Codex CLI" }).matches(":disabled")).toBe(true);
     expect(start.matches(":disabled")).toBe(true);
     expect(start.getAttribute("data-waiting")).toBe("true");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cancel" }).matches(":disabled")).toBe(true);
