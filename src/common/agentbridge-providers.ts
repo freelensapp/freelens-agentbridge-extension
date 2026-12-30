@@ -277,9 +277,7 @@ export const agentBridgeProviders = [
 export type AgentBridgeProviderId = (typeof agentBridgeProviders)[number]["id"];
 
 export type ProviderCheckResult =
-  | { status: "ready"; version: string }
-  | { status: "missing"; error: string }
-  | { status: "error"; error: string };
+  { status: "ready"; version: string } | { status: "missing"; error: string } | { status: "error"; error: string };
 
 export interface PrepareWorkspaceResult {
   workdir: string;

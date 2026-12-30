@@ -103,9 +103,7 @@ export function providerShortName(provider: { id: string; name: string }): strin
 // What the explorer's pane shows. Ids are stable strings, so the selection
 // survives a rescan that returns new objects.
 export type ExplorerSelection =
-  | { kind: "file"; path: string }
-  | { kind: "capability"; id: string }
-  | { kind: "artifact"; path: string };
+  { kind: "file"; path: string } | { kind: "capability"; id: string } | { kind: "artifact"; path: string };
 
 export function selectionKey(selection: ExplorerSelection): string {
   return selection.kind === "capability" ? `capability:${selection.id}` : `${selection.kind}:${selection.path}`;
