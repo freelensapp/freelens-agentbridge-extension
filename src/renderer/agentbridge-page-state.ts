@@ -17,8 +17,7 @@ import type { ProviderSelectionStore } from "./provider-selection";
 export const REFRESH_COALESCE_MS = 2_000;
 
 export type ProviderLoadResult =
-  | { status: "ready"; version: string; workdir: string }
-  | Exclude<ProviderCheckResult, { status: "ready" }>;
+  { status: "ready"; version: string; workdir: string } | Exclude<ProviderCheckResult, { status: "ready" }>;
 
 export type ProviderState = { status: "idle" | "loading" } | ProviderLoadResult;
 

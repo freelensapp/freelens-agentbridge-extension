@@ -74,8 +74,7 @@ export interface HarnessArtifactGroup {
 }
 
 export type HarnessInventoryResult =
-  | { status: "ok"; groups: readonly HarnessArtifactGroup[] }
-  | { status: "error"; error: string };
+  { status: "ok"; groups: readonly HarnessArtifactGroup[] } | { status: "error"; error: string };
 
 // Render order of the kind groups.
 export const HARNESS_ARTIFACT_KIND_ORDER: readonly HarnessArtifactKind[] = ["skill", "agent"];
