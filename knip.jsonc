@@ -56,7 +56,15 @@
     "mkfifo",
     // called by the integration tests; it comes from the system, or from
     // helm/kind-action in CI
-    "kubectl"
+    "kubectl",
+    // pnpm's regex script selectors in package.json (for example
+    // `pnpm "/^knip:(development|production)$/"`) are parsed by knip as
+    // binaries; list the alternatives so they are not reported as unlisted
+    "dts",
+    "main",
+    "node_modules",
+    "production",
+    "tgz"
   ],
 
   "ignoreDependencies": [
