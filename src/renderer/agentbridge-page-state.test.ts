@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createAgentBridgePageState, REFRESH_COALESCE_MS } from "./agentbridge-page-state";
+import { createClusterSession } from "./cluster-session";
 
 import type { AgentBridgeProviderId } from "../common/agentbridge-providers";
 import type { IpcChannel, IpcInvoke } from "../common/ipc-channels";
@@ -96,13 +97,20 @@ function setup({ saved, hold }: { saved?: Record<string, string>; hold?: boolean
   const ipc = createFakeInvoke();
   const selections = createFakeSelections(saved ?? {}, { hold });
   const clock = { nowMs: 1_000_000 };
-  const state = createAgentBridgePageState({
+  const session = createClusterSession({
     invoke: ipc.invoke,
     selections: selections.store,
+    terminal: { createTerminalTab: () => ({ id: "tab" }), sendCommand: async () => {} },
+    getActiveClusterId: () => "cluster-a",
+    shell: "posix",
+  });
+  const state = createAgentBridgePageState({
+    invoke: ipc.invoke,
+    session,
     now: () => clock.nowMs,
   });
 
-  return { ipc, selections, clock, state };
+  return { ipc, selections, clock, session, state };
 }
 
 // Drives cluster-a/claude to "ready" with its first scan landed.
@@ -194,12 +202,15 @@ describe("provider selection", () => {
 
 // The saved selection comes from main, so it arrives after setCluster returns.
 describe("restoring the saved provider", () => {
-  it("keeps describing the previous cluster until the saved provider is known", async () => {
+  it("shows loading without a provider while restoring the cluster's selection", async () => {
     const { ipc, selections, state } = setup({ saved: { "cluster-a": "claude" }, hold: true });
 
     void state.setCluster("cluster-a");
-    expect(state.getSnapshot().clusterId).toBeUndefined();
-    expect(state.getSnapshot().providerId).toBeUndefined();
+    expect(state.getSnapshot()).toMatchObject({
+      clusterId: "cluster-a",
+      providerId: undefined,
+      provider: { status: "loading" },
+    });
     expect(ipc.calls).toHaveLength(0);
 
     await selections.release();
@@ -433,11 +444,13 @@ describe("inventory scan", () => {
   });
 
   it("drops the previous provider's inventory and in-flight scan on a new selection", async () => {
-    const { ipc, state } = await setupReady();
+    const { ipc, session, state } = await setupReady();
+    const ask = session.observeCluster("cluster-a");
 
     state.refreshInventory({ force: true });
-    state.selectProvider("opencode");
+    session.selectProvider("cluster-a", "opencode");
     expect(state.getSnapshot()).toMatchObject({
+      providerId: "opencode",
       inventory: undefined,
       inventoryLoading: false,
     });
@@ -451,6 +464,7 @@ describe("inventory scan", () => {
     await ipc.resolve("prepare-workspace", { workdir: "/work/cluster-a/opencode", seeded: true });
     expect(ipc.pending("list-provider-artifacts")).toHaveLength(1);
     expect(ipc.pending("list-provider-artifacts")[0]?.args).toEqual(["cluster-a", "opencode"]);
+    ask.disconnect();
   });
 });
 

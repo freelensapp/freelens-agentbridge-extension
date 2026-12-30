@@ -351,7 +351,8 @@ async function navigate(window: Page, url: string) {
  */
 async function dismissNotifications(window: Page) {
   const notificationCloseSelector =
-    'i[data-testid*="close-notification-for-notification_"], div[class*="close-button-module__closeButton--"][aria-label="Close"]';
+    '.Notifications i[data-testid*="close-notification-for-notification_"], ' +
+    '.Notifications div[class*="close-button-module__closeButton--"][aria-label="Close"]';
 
   for (let attempt = 0; attempt < 10; attempt++) {
     const closeButtons = await window.$$(notificationCloseSelector);
@@ -359,7 +360,7 @@ async function dismissNotifications(window: Page) {
     if (closeButtons.length === 0) break;
 
     for (const closeButton of closeButtons) {
-      await closeButton.click({ force: true }).catch(() => {});
+      await closeButton.dispatchEvent("click").catch(() => {});
     }
 
     await window.waitForTimeout(200);
@@ -371,12 +372,18 @@ async function dismissNotifications(window: Page) {
  * installed. An extension installed in place is forgotten, its directory
  * stays.
  */
-async function uninstallExtension(window: Page, row: Locator) {
+async function uninstallExtension(window: Page, entry: Locator) {
   console.log(`uninstall ${extensionName}`);
-  await row.locator('[id^="menu-actions-for-installed-extensions-for-"]').click();
-  await window.locator(".MenuActions .MenuItem").getByText("Uninstall", { exact: true }).click();
+  await entry
+    .getByTestId("icon-for-extension-card-menu")
+    .or(entry.locator('[id^="menu-actions-for-installed-extensions-for-"]'))
+    .click();
+  await window
+    .locator('.MenuActions .MenuItem, [data-testid="extension-card-menu"]')
+    .getByText("Uninstall", { exact: true })
+    .click();
   await window.getByTestId("confirmation-dialog").getByTestId("confirm").click();
-  await row.waitFor({ state: "detached", ...viewTimeout });
+  await entry.waitFor({ state: "detached", ...viewTimeout });
 }
 
 /**
@@ -390,16 +397,29 @@ export async function installExtension({ window }: AppSession, { reinstall = fal
 
   const table = window.getByTestId("extensions-table");
   const row = table.locator("tbody tr", { hasText: extensionName });
-  const enabled = row.locator("td").nth(2).getByText("Enabled", { exact: true });
+  const cards = window.getByTestId("installed-extensions");
+  const card = cards
+    .getByTestId("installed-extension-card")
+    .filter({ has: window.locator(`[title="${extensionName}"]`) });
+  const entry = row.or(card);
+  const enabled = row
+    .locator("td")
+    .nth(2)
+    .getByText("Enabled", { exact: true })
+    .or(card.getByTestId("extension-status").getByText("Enabled", { exact: true }));
 
-  // Once the extensions are discovered, the page shows the table, or a notice
-  // in its place when no extension is installed, as in a fresh profile.
-  await table.or(window.getByText("There are no extensions installed.", { exact: true })).waitFor(viewTimeout);
+  // The host shows cards or a table depending on its version. A fresh profile
+  // can show an empty notice in place of the installed extensions.
+  await cards
+    .or(table)
+    .or(window.getByText("There are no extensions installed.", { exact: true }))
+    .first()
+    .waitFor(viewTimeout);
 
-  if (await row.count()) {
-    // An extension loaded in place reads "development" in the version column,
-    // with the directory in its title.
-    const inPlace = await row.locator(`[title="Loaded from ${extensionDir}"]`).count();
+  if (await entry.count()) {
+    const inPlace = await entry
+      .locator(`[title="Loaded from ${extensionDir}"], [title="Development: loaded from ${extensionDir}"]`)
+      .count();
 
     if (!reinstall && inPlace && (await enabled.count())) {
       console.log(`${extensionName} is installed from ${extensionDir}`);
@@ -407,9 +427,10 @@ export async function installExtension({ window }: AppSession, { reinstall = fal
       return;
     }
 
-    await uninstallExtension(window, row);
+    await uninstallExtension(window, entry);
   }
 
+  await dismissNotifications(window);
   console.log(`install ${extensionDir}`);
   await window.getByPlaceholder("Name, URL, or path to a package or directory").fill(extensionDir);
   await window.getByRole("button", { name: "Install", exact: true }).click();
@@ -417,7 +438,7 @@ export async function installExtension({ window }: AppSession, { reinstall = fal
   // A directory is loaded in place only after a confirmation.
   await window.getByTestId("confirmation-dialog").getByTestId("confirm").click(viewTimeout);
 
-  // The status column reads "Incompatible" if the host refuses
+  // The status reads "Incompatible" if the host refuses
   // `engines.freelens`.
   await enabled.waitFor(viewTimeout);
   await dismissNotifications(window);

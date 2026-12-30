@@ -1,23 +1,17 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { agentBridgeProviders, getAgentBridgeProvider } from "../common/agentbridge-providers";
 import { AgentBridgeIcon } from "./agentbridge-icon";
 import styles from "./ask-agentbridge-dialog.module.scss";
-import {
-  askLaunch,
-  checkAskProvider,
-  launchAskSession,
-  loadAskProvider,
-  saveAskProvider,
-} from "./ask-agentbridge-flow";
 import { askDialog } from "./ask-agentbridge-state";
 import { ProviderSwitcher } from "./bridge-header";
 import { isProbeTimeout } from "./page-model";
+import { clusterSession } from "./renderer-cluster-session";
 
 import type { AgentBridgeProvider, AgentBridgeProviderId } from "../common/agentbridge-providers";
-import type { AskProviderState } from "./ask-agentbridge-flow";
 import type { AskTarget } from "./ask-prompt";
+import type { ProviderState } from "./cluster-session";
 
 const {
   Component: { Button, Dialog },
@@ -27,29 +21,19 @@ export interface AskAgentBridgeDialogProps {
   navigate: () => void;
 }
 
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function providerLine(state: AskProviderState): string {
+function providerLine(state: ProviderState, provider?: AgentBridgeProvider): string {
   switch (state.status) {
-    case "checking":
-      return state.provider ? `Checking ${state.provider.name}…` : "Checking provider…";
-    case "unselected":
+    case "loading":
+      return provider ? `Checking ${provider.name}…` : "Checking provider…";
+    case "idle":
       return "No provider selected for this cluster";
     case "missing":
-      return `${state.provider.name} is not installed`;
+      return `${provider?.name ?? "Provider"} is not installed`;
     case "error":
-      return state.provider
-        ? `${state.provider.name} did not answer its version check`
-        : "Could not check the provider";
+      return provider ? `${provider.name} did not answer its version check` : "Could not check the provider";
     case "ready":
-      return `${state.provider.name} v${state.version}`;
+      return `${provider?.name ?? "Provider"} v${state.version}`;
   }
-}
-
-function isUnready(state: AskProviderState): boolean {
-  return state.status === "unselected" || state.status === "missing" || state.status === "error";
 }
 
 const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogContent({
@@ -60,13 +44,16 @@ const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogConten
   navigate: () => void;
 }) {
   const [prompt, setPrompt] = useState(target.defaultPrompt);
-  const [providerState, setProviderState] = useState<AskProviderState>({ status: "checking" });
   const [error, setError] = useState<string>();
   const mountedRef = useRef(true);
-  const checkTokenRef = useRef(0);
-  const trimmedPrompt = prompt.trim();
-  const busy = askLaunch.inFlight;
-  const canStart = providerState.status === "ready" && trimmedPrompt.length > 0 && !busy;
+  const clusterId = Renderer.Catalog.getActiveCluster()?.id;
+  const snapshot = useSyncExternalStore(clusterSession.subscribe, clusterSession.getSnapshot);
+  const providerId = snapshot.clusterId === clusterId ? snapshot.providerId : undefined;
+  const provider = providerId ? getAgentBridgeProvider(providerId) : undefined;
+  const providerState: ProviderState =
+    snapshot.clusterId === clusterId ? snapshot.provider : { status: clusterId ? "loading" : "idle" };
+  const busy = snapshot.launching;
+  const canStart = providerState.status === "ready" && prompt.trim().length > 0 && !busy;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -77,82 +64,41 @@ const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogConten
   }, []);
 
   useEffect(() => {
-    const token = ++checkTokenRef.current;
-    let provider: AgentBridgeProvider | undefined;
-    const isCurrent = () => mountedRef.current && askDialog.target === target && checkTokenRef.current === token;
-    const clusterId = Renderer.Catalog.getActiveCluster()?.id;
+    const observation = clusterId ? clusterSession.observeCluster(clusterId) : undefined;
 
-    if (!clusterId) {
-      setProviderState({ status: "unselected" });
-      return;
-    }
+    return () => observation?.disconnect();
+  }, [clusterId, target]);
 
-    void loadAskProvider(clusterId, isCurrent, (selectedProvider) => {
-      provider = selectedProvider;
-      if (isCurrent()) setProviderState({ status: "checking", provider: selectedProvider });
-    })
-      .then((state) => {
-        if (state && isCurrent()) setProviderState(state);
-      })
-      .catch((caught: unknown) => {
-        if (isCurrent()) setProviderState({ status: "error", provider, error: describeError(caught) });
-      });
-
-    return () => {
-      checkTokenRef.current++;
-    };
-  }, [target]);
-
-  function chooseProvider(providerId: AgentBridgeProviderId) {
-    if (busy) return;
-
-    const clusterId = Renderer.Catalog.getActiveCluster()?.id;
-
-    if (!clusterId) return;
-
-    const provider = getAgentBridgeProvider(providerId);
-    const token = ++checkTokenRef.current;
-    const isCurrent = () => mountedRef.current && askDialog.target === target && checkTokenRef.current === token;
-
-    setProviderState({ status: "checking", provider });
+  function chooseProvider(id: AgentBridgeProviderId) {
+    if (!clusterId || busy) return;
     setError(undefined);
-    void saveAskProvider(clusterId, provider.id);
-    void checkAskProvider(clusterId, provider.id, isCurrent)
-      .then((state) => {
-        if (state && isCurrent()) setProviderState(state);
-      })
-      .catch((caught: unknown) => {
-        if (isCurrent()) setProviderState({ status: "error", provider, error: describeError(caught) });
-      });
+    clusterSession.selectProvider(clusterId, id);
   }
 
   async function start() {
-    if (providerState.status !== "ready") return;
-
-    if (!trimmedPrompt || !askLaunch.begin()) return;
+    if (!clusterId || !provider) return;
 
     setError(undefined);
-    const { clusterId, provider } = providerState;
+    const isCurrent = () => mountedRef.current && askDialog.target === target;
 
     try {
-      await launchAskSession({
+      const started = await clusterSession.start({
         clusterId,
-        provider,
-        prompt: trimmedPrompt,
+        providerId: provider.id,
+        starterPrompt: prompt,
         subjectLabel: target.subjectLabel,
       });
 
-      if (mountedRef.current && askDialog.target === target) askDialog.close();
+      if (started && isCurrent()) askDialog.close();
     } catch (caught) {
-      const message = `Could not start the ${provider.name} session: ${describeError(caught)}`;
+      const detail = caught instanceof Error ? caught.message : String(caught);
+      const message = `Could not start the ${provider.name} session: ${detail}`;
 
-      if (mountedRef.current && askDialog.target === target) {
+      if (isCurrent()) {
         setError(message);
       } else {
         Renderer.Component.Notifications.error(message);
       }
-    } finally {
-      askLaunch.finish();
     }
   }
 
@@ -180,7 +126,7 @@ const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogConten
           </span>
           <ProviderSwitcher
             providers={agentBridgeProviders}
-            selectedId={providerState.status === "unselected" ? undefined : providerState.provider?.id}
+            selectedId={providerId}
             onSelect={chooseProvider}
             disabled={busy}
             name="ask-agentbridge-provider"
@@ -192,7 +138,7 @@ const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogConten
         <div className={styles.providerRow}>
           <span className={styles.statusDot} data-status={providerState.status} aria-hidden />
           <span className={styles.provider} role="status">
-            {providerLine(providerState)}
+            {providerLine(providerState, provider)}
           </span>
         </div>
 
@@ -231,7 +177,7 @@ const AskAgentBridgeDialogContent = observer(function AskAgentBridgeDialogConten
       <div className={styles.footer}>
         <span className={styles.spacer} />
         <Button plain label="Cancel" disabled={busy} onClick={() => askDialog.close()} />
-        {isUnready(providerState) ? (
+        {providerState.status !== "ready" && providerState.status !== "loading" ? (
           <Button
             outlined
             className={styles.secondary}

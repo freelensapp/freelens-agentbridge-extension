@@ -4,7 +4,6 @@ import { Renderer } from "@freelensapp/extensions";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AskAgentBridgeDialog } from "./ask-agentbridge-dialog";
-import { askLaunch } from "./ask-agentbridge-flow";
 import { askDialog } from "./ask-agentbridge-state";
 import { askTarget } from "./ask-prompt";
 
@@ -79,13 +78,11 @@ beforeEach(() => {
   launchMock.mockReset();
   launchMock.mockResolvedValue(undefined);
   askDialog.close();
-  askLaunch.finish();
 });
 
 afterEach(() => {
   cleanup();
   askDialog.close();
-  askLaunch.finish();
   vi.clearAllMocks();
   vi.mocked(Renderer.Catalog.getActiveCluster).mockReset();
 });

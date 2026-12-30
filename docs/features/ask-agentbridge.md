@@ -136,7 +136,7 @@ AgentBridge page for the workspace explorer, retrying the version check, and
 the installation guide. The dialog switches between the supported providers
 and checks them in place, but it never installs a provider CLI.
 
-When the provider is ready, **Start** prepares its workspace and launches a
+When the provider is ready, **Start** prepares its workspace if needed and launches a
 fresh session in a new terminal tab titled
 `<provider name> · <subject label>`, for example
 `Claude Code · Pod shop/checkout` or `Codex · Deployment shop/checkout`. It
@@ -154,8 +154,9 @@ failure. While **Start** is in flight, the provider switcher, prompt field,
 **Start**, and **Cancel** are disabled, and reopening the dialog does not clear
 that busy guard. Closing the dialog through the host (Escape, a click outside,
 or navigation) does not cancel a launch already in flight; a failure that
-arrives after the dialog is gone becomes a host error notification. A second
-launch cannot start until the first launch settles.
+arrives after the dialog is gone becomes a host error notification. **Start**
+and **Open session** share the same guard: a second launch cannot start until
+the first settles.
 
 ## Launching with an initial prompt
 
@@ -205,20 +206,19 @@ AgentBridge never stores the prompt or keeps prompt history.
   it.
 - `src/renderer/ask-agentbridge-state.ts` holds the module-level observable
   target shared by the resource menu items and the cluster-frame dialog.
-- `src/renderer/ask-agentbridge-flow.ts` holds the React-free provider check,
-  provider save, and launch workflows, plus the module-level in-flight launch
-  guard shared by dialog instances.
+- `src/renderer/cluster-session.ts` holds the React-free provider selection,
+  readiness, workspace preparation, and session launch used by both the page
+  and Ask AgentBridge. It keeps one in-flight launch guard.
 - `src/renderer/ask-agentbridge-dialog.tsx` and its CSS module render the host
-  `Dialog`, the shared `ProviderSwitcher`, the selected provider's check through
-  the existing IPC channels, and the existing launch preparation and terminal
-  launch.
+  `Dialog`, the shared `ProviderSwitcher` and readiness, and the editable
+  starter prompt.
 - `src/renderer/index.tsx` registers the three resource menu items and the
   cluster-frame dialog, each inside the extension's error boundary.
 - `src/common/agentbridge-providers.ts` declares each provider's
   `initialPrompt` shape; `src/renderer/get-launch-command.ts` and
-  `src/renderer/launch-session.ts` append and quote it. `renderer-launch.ts`
-  forwards the host's command send, which delivers or queues the launch command
-  until the terminal shell is ready.
+  `src/renderer/launch-session.ts` append and quote it.
+  `src/renderer/renderer-cluster-session.ts` connects the shared session to
+  Freelens, whose terminal delivers or queues the launch command.
 
 The feature adds no main-process handler, IPC channel, persistence, or host
 version requirement. It uses the resource menu registrations, a cluster-frame

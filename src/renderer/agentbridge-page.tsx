@@ -8,15 +8,15 @@ import { BridgeHeader } from "./bridge-header";
 import { Glyph } from "./glyph";
 import { formatRelativeAge } from "./harness-inventory";
 import { invoke } from "./ipc";
-import { launchProviderSession } from "./launch-session";
 import { defaultSelection, groupEditors, isProbeTimeout, managedCapabilityNoun } from "./page-model";
 import { ProviderMark } from "./provider-marks";
-import { createRendererLaunchDeps } from "./renderer-launch";
+import { clusterSession } from "./renderer-cluster-session";
 import { WorkspaceExplorer } from "./workspace-explorer";
 
 import type { AgentBridgeProvider } from "../common/agentbridge-providers";
-import type { AgentBridgePageSnapshot, AgentBridgePageState, ProviderState } from "./agentbridge-page-state";
+import type { AgentBridgePageSnapshot, AgentBridgePageState } from "./agentbridge-page-state";
 import type { BridgeCluster } from "./bridge-header";
+import type { ProviderState } from "./cluster-session";
 import type { ExplorerSelection } from "./page-model";
 
 const LAUNCH_SHORTCUT = Common.App.isMac ? "⌘ Enter" : "Ctrl Enter";
@@ -44,16 +44,11 @@ function activeCluster(): { id: string; bridge: BridgeCluster } | undefined {
   };
 }
 
-// Renders the page state and forwards user intent to it; the provider check,
-// the inventory scan and the races between them live in agentbridge-page-state.ts.
 export const AgentBridgePage = observer(function AgentBridgePage() {
   const cluster = activeCluster();
   const clusterId = cluster?.id;
-  const [pageState] = useState(() => createAgentBridgePageState({ invoke }));
+  const [pageState] = useState(() => createAgentBridgePageState({ invoke, session: clusterSession }));
   const snapshot = useSyncExternalStore(pageState.subscribe, pageState.getSnapshot);
-  // Until the effect below catches up with a cluster switch, and main has
-  // answered with the cluster's saved provider, the snapshot still describes
-  // the previous cluster: render nothing of it.
   const hasCurrentSelection = snapshot.clusterId === clusterId;
   const providerId = hasCurrentSelection ? snapshot.providerId : undefined;
   const provider = providerId ? getAgentBridgeProvider(providerId) : undefined;
@@ -91,14 +86,16 @@ export const AgentBridgePage = observer(function AgentBridgePage() {
         providers={agentBridgeProviders}
         selectedId={providerId}
         providerReady={hasCurrentSelection && state.status === "ready"}
-        onSelect={pageState.selectProvider}
+        onSelect={(id) => {
+          if (hasCurrentSelection) pageState.selectProvider(id);
+        }}
         workdir={workdir}
       />
       {!clusterId ? (
         <div className={styles.body}>
           <p className={styles.lede}>Open a cluster first: every session runs against the cluster on screen.</p>
         </div>
-      ) : !hasCurrentSelection ? (
+      ) : !hasCurrentSelection || (!provider && state.status === "loading") ? (
         // Not "Choose a provider" yet: the saved one may be on its way.
         <div className={styles.body} />
       ) : provider ? (
@@ -157,18 +154,18 @@ function Intro({ clusterName }: { clusterName: string }) {
 interface ProviderViewProps {
   clusterId: string;
   clusterName: string;
-  provider: AgentBridgeProvider;
+  provider: (typeof agentBridgeProviders)[number];
   snapshot: AgentBridgePageSnapshot;
   pageState: AgentBridgePageState;
 }
 
 function ProviderView({ clusterId, clusterName, provider, snapshot, pageState }: ProviderViewProps) {
   const state = snapshot.provider;
-  const ready = state.status === "ready";
+  const ready = state.status === "ready" && state.workdir !== undefined;
+  const { launching } = snapshot;
   const [selection, setSelection] = useState<ExplorerSelection | undefined>(() =>
     defaultSelection(groupEditors(provider.editors)),
   );
-  const [launching, setLaunching] = useState(false);
   const [launchedAt, setLaunchedAt] = useState<number>();
   const [, setTick] = useState(0);
 
@@ -180,22 +177,16 @@ function ProviderView({ clusterId, clusterName, provider, snapshot, pageState }:
     return () => clearInterval(timer);
   }, [launchedAt]);
 
-  function launch() {
-    if (state.status !== "ready" || launching) return;
-    setLaunching(true);
-    launchProviderSession(createRendererLaunchDeps(), {
-      workdir: state.workdir,
-      providerId: provider.id,
-      shell: Common.App.isWindows ? "windows" : "posix",
-      title: `${provider.name} · ${clusterName}`,
-      onSettled: () => setLaunching(false),
-    })
-      .then(() => setLaunchedAt(Date.now()))
-      .catch((error: unknown) => {
-        Renderer.Component.Notifications.error(
-          `Could not open the ${provider.name} session: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      });
+  async function launch() {
+    try {
+      if (await clusterSession.start({ clusterId, providerId: provider.id, subjectLabel: clusterName })) {
+        setLaunchedAt(Date.now());
+      }
+    } catch (error) {
+      Renderer.Component.Notifications.error(
+        `Could not open the ${provider.name} session: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   // Ctrl/⌘ Enter opens a session from anywhere on the page except a text field
@@ -207,7 +198,7 @@ function ProviderView({ clusterId, clusterName, provider, snapshot, pageState }:
 
       if (target?.closest(".monaco-editor, input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
       event.preventDefault();
-      launch();
+      void launch();
     };
 
     document.addEventListener("keydown", onKeyDown);
@@ -281,7 +272,7 @@ function ProviderView({ clusterId, clusterName, provider, snapshot, pageState }:
           <Renderer.Component.Button
             primary
             className={styles.launchButton}
-            onClick={launch}
+            onClick={() => void launch()}
             disabled={!ready || launching}
             waiting={launching}
           >
@@ -290,7 +281,7 @@ function ProviderView({ clusterId, clusterName, provider, snapshot, pageState }:
           </Renderer.Component.Button>
           <span className={launchedAt !== undefined && !launching ? styles.launched : styles.launchHint} role="status">
             {!ready ? null : launching ? (
-              `Starting ${provider.executable} in a terminal tab below…`
+              "Starting a session in a terminal tab below…"
             ) : launchedAt !== undefined ? (
               <>
                 <Glyph material="check_circle" smallest />

@@ -14,21 +14,18 @@ function createDeps(sendCommand: LaunchSessionDeps["sendCommand"] = vi.fn(async 
 describe("launchProviderSession", () => {
   it("opens a tab with the session title and sends the boot command to it", async () => {
     const { deps, sendCommand } = createDeps();
-    const onSettled = vi.fn();
 
     await launchProviderSession(deps, {
       workdir: "/w",
       providerId: "claude",
       shell: "posix",
       title: "Claude Code Session",
-      onSettled,
     });
 
     expect(deps.createTerminalTab).toHaveBeenCalledWith({ title: "Claude Code Session" });
     expect(sendCommand).toHaveBeenCalledTimes(1);
     expect(sendCommand.mock.calls[0][0]).toBe('cd "/w" && KUBECONFIG="$KUBECONFIG" PATH="$PATH" claude');
     expect(sendCommand.mock.calls[0][1]).toEqual({ tabId: "tab-1", enter: true });
-    expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
   it("passes an initial prompt to the launch command", async () => {
@@ -52,31 +49,28 @@ describe("launchProviderSession", () => {
   it("settles only after the host has sent or queued the command", async () => {
     let finishSending!: () => void;
     const { deps } = createDeps(() => new Promise<void>((resolve) => (finishSending = resolve)));
-    const onSettled = vi.fn();
+    const settled = vi.fn();
 
     const launched = launchProviderSession(deps, {
       workdir: "/w",
       providerId: "opencode",
       shell: "posix",
       title: "session",
-      onSettled,
-    });
+    }).then(settled);
 
     await Promise.resolve();
-    expect(onSettled).not.toHaveBeenCalled();
+    expect(settled).not.toHaveBeenCalled();
 
     finishSending();
     await launched;
-    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(settled).toHaveBeenCalledTimes(1);
   });
 
-  it("settles when sending fails, so the button does not stay busy", async () => {
+  it("reports a terminal send failure to the caller", async () => {
     const { deps } = createDeps(vi.fn(async () => Promise.reject(new Error("no terminal"))));
-    const onSettled = vi.fn();
 
     await expect(
-      launchProviderSession(deps, { workdir: "/w", providerId: "codex", shell: "windows", title: "s", onSettled }),
+      launchProviderSession(deps, { workdir: "/w", providerId: "codex", shell: "windows", title: "s" }),
     ).rejects.toThrow("no terminal");
-    expect(onSettled).toHaveBeenCalledTimes(1);
   });
 });
