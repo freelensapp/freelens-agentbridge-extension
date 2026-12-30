@@ -12,9 +12,7 @@ import type { ProviderSelectionStore } from "./provider-selection";
 type ReadyProvider = Extract<ProviderCheckResult, { status: "ready" }>;
 
 export type ProviderState =
-  | { status: "idle" | "loading" }
-  | (ReadyProvider & { workdir?: string })
-  | Exclude<ProviderCheckResult, ReadyProvider>;
+  { status: "idle" | "loading" } | (ReadyProvider & { workdir?: string }) | Exclude<ProviderCheckResult, ReadyProvider>;
 
 export interface ClusterSessionSnapshot {
   readonly clusterId?: string;
