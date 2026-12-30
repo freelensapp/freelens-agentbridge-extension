@@ -22,6 +22,9 @@ cluster, one click away.**
 Pick OpenCode, Claude Code, GitHub Copilot CLI, OpenAI Codex CLI, or Pi per
 cluster, click **Open session**, and the agent starts in a docked Freelens
 terminal with `KUBECONFIG` already pointed at the cluster you're looking at.
+Or choose **Ask AgentBridge** on a Pod, Deployment, or Event to open the same
+kind of session with an editable starter prompt about that object. See the
+[Ask AgentBridge demo](#ask-agentbridge) or [watch the 30-second video](docs/videos/ask-agentbridge-social.mp4).
 
 ![Demo: opening AgentBridge on a cluster, picking OpenCode, opening a session, and asking which pods have no resource limits](docs/images/agentbridge-demo.gif)
 
@@ -75,6 +78,13 @@ supported only by the 1.x releases of this extension.
    No restart is needed.
 2. **Open a cluster** and click **Freelens Agent Bridge** in the sidebar.
 3. **Pick a provider** and press **Open session**.
+4. **Or ask about a resource.** In a Pod, Deployment, or Event's row menu or
+   details toolbar, choose **Ask AgentBridge**, switch the provider if you want
+   a different one, edit the starter prompt if you like, and press **Start**. It
+   uses the same workspace as **Open session**, and opens the CLI in a fresh
+   terminal tab with your prompt as its first message. The prompt is not saved.
+   See the [demo below](#ask-agentbridge) and
+   [Ask AgentBridge](docs/features/ask-agentbridge.md).
 
 Repeat on any other cluster: every workspace is independent.
 
@@ -104,6 +114,13 @@ Summarize the warning events from the last hour and group them by cause.
 Read-only commands such as `kubectl get`, `describe`, and `logs` run
 immediately. Anything that changes the cluster waits for your approval.
 
+Or start from the resource itself with **Ask AgentBridge**. The dialog prefills
+an editable prompt for that object; for example:
+
+- **Pod:** `Why is Pod shop-demo/checkout-545c4dd787-clkxr failing? Check its events and container logs, then suggest a fix.`
+- **Deployment:** `Did the latest rollout of Deployment shop-demo/checkout degrade? Compare ReplicaSets, Pods, and recent events, then explain what to check next.`
+- **Event:** `Investigate this Warning event for Pod shop-demo/checkout: what changed and what should I check next?`
+
 ## Screenshots
 
 ### The page
@@ -120,6 +137,19 @@ may do, and what it has learned; the selected item opens on the right.
 workspace and against the cluster on screen, while the page stays in view.
 
 ![An OpenCode session in the Freelens dock, listing the pods that have no resource limits](docs/images/agentbridge-session.png)
+
+### Ask AgentBridge
+
+From a Pod, Deployment, or Event's row menu or details toolbar, **Ask
+AgentBridge** opens a dialog with the cluster's provider, an inline provider
+switcher, and an editable starter prompt. **Start** opens a fresh session in
+the dock with your prompt as its first message.
+
+![Demo: Ask AgentBridge on a crashing Pod in Freelens; the dialog switches provider and edits the prompt, then an OpenCode session diagnoses the missing DATABASE_URL](docs/images/ask-agentbridge-demo.gif)
+
+_Recorded on Freelens 2.2.0 with OpenCode 2.7.0; the crashing
+`shop-demo/checkout` Pod is synthetic.
+[Watch the 30-second video](docs/videos/ask-agentbridge-social.mp4)._
 
 ### An incident, end to end
 
@@ -182,7 +212,16 @@ the exact paths before removing anything.
 A session is a Freelens terminal tab, which already carries the cluster's
 `KUBECONFIG`. AgentBridge changes into the workspace and starts the CLI, and
 the agent picks up its instruction and guardrail files as it would in any
-project directory.
+project directory. The first terminal opened on a cluster may spend a moment
+downloading Freelens' version-matched `kubectl`; the session command waits in
+the terminal until the shell is ready.
+
+**Ask AgentBridge** uses the same session launch, provider check, workspace
+preparation, and terminal tab as **Open session**. The difference is that it
+starts the CLI with a starter prompt about the selected Pod, Deployment, or
+Event, and lets you switch the cluster's provider in the dialog; see
+[Ask AgentBridge](docs/features/ask-agentbridge.md) and the
+[demo video](docs/videos/ask-agentbridge-social.mp4).
 
 ## Configuration
 

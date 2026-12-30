@@ -93,17 +93,30 @@ export function BridgeHeader({ cluster, providers, selectedId, providerReady, on
 
 interface ProviderSwitcherProps {
   providers: readonly AgentBridgeProvider[];
-  selectedId?: AgentBridgeProviderId;
+  selectedId?: string;
   onSelect: (providerId: AgentBridgeProviderId) => void;
   disabled?: boolean;
+  // Native radio groups share one name across the document, so an instance
+  // beside another switcher (the page and the Ask dialog) needs its own.
+  name?: string;
+  legend?: string;
+  className?: string;
 }
 
 // A radio group, so the arrow keys move between providers the way they do in
 // any native one. Each option carries the provider's mark beside its name.
-export function ProviderSwitcher({ providers, selectedId, onSelect, disabled }: ProviderSwitcherProps) {
+export function ProviderSwitcher({
+  providers,
+  selectedId,
+  onSelect,
+  disabled,
+  name = "agentbridge-provider",
+  legend = "Provider for this cluster",
+  className,
+}: ProviderSwitcherProps) {
   return (
-    <fieldset className={styles.switcher} disabled={disabled}>
-      <legend>Provider for this cluster</legend>
+    <fieldset className={className ? `${styles.switcher} ${className}` : styles.switcher} disabled={disabled}>
+      <legend>{legend}</legend>
       {providers.map((provider) => (
         <label
           key={provider.id}
@@ -114,7 +127,7 @@ export function ProviderSwitcher({ providers, selectedId, onSelect, disabled }: 
         >
           <input
             type="radio"
-            name="agentbridge-provider"
+            name={name}
             value={provider.id}
             checked={provider.id === selectedId}
             onChange={() => onSelect(provider.id as AgentBridgeProviderId)}

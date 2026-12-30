@@ -44,6 +44,7 @@ describe("agentBridgeProviders", () => {
         versionArgs: ["--version"],
         docsUrl: "https://opencode.ai/docs/",
         launchArgs: [],
+        initialPrompt: { kind: "flag", flag: "--prompt", form: "joined" },
         editors: [
           {
             path: "AGENTS.md",
@@ -77,6 +78,7 @@ describe("agentBridgeProviders", () => {
         versionArgs: ["--version"],
         docsUrl: "https://docs.anthropic.com/en/docs/claude-code/setup",
         launchArgs: [],
+        initialPrompt: { kind: "positional", separator: "--" },
         editors: [
           {
             path: "CLAUDE.md",
@@ -111,6 +113,7 @@ describe("agentBridgeProviders", () => {
         versionArgs: ["--version"],
         docsUrl: "https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli",
         launchArgs: [],
+        initialPrompt: { kind: "flag", flag: "-i", form: "joined" },
         editors: [
           {
             path: ".github/copilot-instructions.md",
@@ -151,6 +154,7 @@ describe("agentBridgeProviders", () => {
           "-c",
           "sandbox_workspace_write.network_access=true",
         ],
+        initialPrompt: { kind: "positional", separator: "--" },
         editors: [
           {
             path: "AGENTS.md",
@@ -184,6 +188,7 @@ describe("agentBridgeProviders", () => {
         versionArgs: ["--version"],
         docsUrl: "https://pi.dev/",
         launchArgs: [],
+        initialPrompt: { kind: "positional", separator: "--" },
         editors: [
           {
             path: "AGENTS.md",
@@ -282,6 +287,16 @@ describe("agentBridgeProviders", () => {
     for (const provider of agentBridgeProviders) {
       if (provider.id !== "codex") expect(provider.launchArgs).toEqual([]);
     }
+  });
+
+  it("declares how every provider accepts an interactive initial prompt", () => {
+    expect(Object.fromEntries(agentBridgeProviders.map(({ id, initialPrompt }) => [id, initialPrompt]))).toEqual({
+      opencode: { kind: "flag", flag: "--prompt", form: "joined" },
+      claude: { kind: "positional", separator: "--" },
+      copilot: { kind: "flag", flag: "-i", form: "joined" },
+      codex: { kind: "positional", separator: "--" },
+      pi: { kind: "positional", separator: "--" },
+    });
   });
 
   it("uses safe relative editor and reset paths", () => {

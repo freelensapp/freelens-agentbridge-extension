@@ -5,6 +5,7 @@ import { ErrorPage } from "./error-page";
 type PageRegistration = Renderer.LensExtension["clusterPages"][number];
 type DetailRegistration = Renderer.LensExtension["kubeObjectDetailItems"][number];
 type MenuRegistration = Renderer.LensExtension["kubeObjectMenuItems"][number];
+type FrameRegistration = Renderer.LensExtension["clusterFrameComponents"][number];
 
 export interface ErrorBoundaryProps {
   extension: Renderer.LensExtension;
@@ -127,5 +128,25 @@ export function withMenuItemErrorBoundary(
         </ErrorBoundary>
       ),
     },
+  };
+}
+
+/**
+ * The registration of a cluster-frame component, with it inside an error boundary that renders nothing after an
+ * error, so a failure in a frame-level dialog leaves the rest of the cluster view alone.
+ */
+export function withClusterFrameErrorBoundary(
+  extension: Renderer.LensExtension,
+  registration: FrameRegistration,
+): FrameRegistration {
+  const { Component } = registration;
+
+  return {
+    ...registration,
+    Component: () => (
+      <ErrorBoundary extension={extension} fallback="nothing">
+        <Component />
+      </ErrorBoundary>
+    ),
   };
 }

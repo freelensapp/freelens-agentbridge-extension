@@ -2,9 +2,11 @@
 
 import { Common, type Renderer } from "@freelensapp/extensions";
 import { cleanup, render, screen } from "@testing-library/react";
+import { computed } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ErrorBoundary,
+  withClusterFrameErrorBoundary,
   withDetailsErrorBoundary,
   withMenuItemErrorBoundary,
   withPageErrorBoundary,
@@ -167,5 +169,24 @@ describe("the registration wrappers", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Edit", "Delete"]);
     expect(screen.queryByText(/menu item/)).toBeNull();
     expect(Common.logger.error).toHaveBeenCalledWith("[agentbridge-extension]: Error: menu item", expect.any(String));
+  });
+
+  it("render nothing for a cluster-frame component that throws, and leave the rest of the frame rendered", () => {
+    const { Component } = withClusterFrameErrorBoundary(extension, {
+      id: "broken-dialog",
+      Component: () => <Throws message="dialog" />,
+      shouldRender: computed(() => true),
+    });
+
+    render(
+      <>
+        <Component />
+        <p>cluster view</p>
+      </>,
+    );
+
+    expect(screen.queryByText(/dialog/)).toBeNull();
+    expect(screen.getByText("cluster view")).toBeDefined();
+    expect(Common.logger.error).toHaveBeenCalledWith("[agentbridge-extension]: Error: dialog", expect.any(String));
   });
 });

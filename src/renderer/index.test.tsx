@@ -5,6 +5,10 @@ vi.mock("./agentbridge-page", () => ({
   AgentBridgePage: () => null,
 }));
 
+vi.mock("./ask-agentbridge-dialog", () => ({
+  AskAgentBridgeDialog: () => null,
+}));
+
 vi.mock("./settings-page", () => ({
   ExtensionSettings: () => null,
 }));
@@ -12,7 +16,7 @@ vi.mock("./settings-page", () => ({
 import AgentBridgeRendererExtension from "./index";
 
 describe("AgentBridgeRendererExtension sidebar registration", () => {
-  it("registers the Freelens Agent Bridge menu item with the terminal icon", () => {
+  it("registers the Freelens Agent Bridge menu item with the AgentBridge marketplace icon", () => {
     const extension = new AgentBridgeRendererExtension({} as never);
 
     expect(extension.clusterPageMenus).toHaveLength(1);
@@ -28,13 +32,34 @@ describe("AgentBridgeRendererExtension sidebar registration", () => {
     const icon = menu.components.Icon({ className: "sidebar-icon" });
 
     expect(icon.type).toBe(Renderer.Component.Icon);
-    expect(icon.props).toMatchObject({ className: "sidebar-icon", material: "terminal" });
+    expect(icon.props).toMatchObject({ className: "sidebar-icon", svg: expect.stringContaining("#007d76") });
+    expect(icon.props).not.toHaveProperty("material");
   });
 
-  it("does not register any kube-object menu items", () => {
+  it("registers Ask AgentBridge on Pods, Deployments, and Events", () => {
     const extension = new AgentBridgeRendererExtension({} as never);
 
-    expect(extension.kubeObjectMenuItems).toBeUndefined();
+    expect(extension.kubeObjectMenuItems.map(({ kind, apiVersions }) => ({ kind, apiVersions }))).toEqual([
+      { kind: "Pod", apiVersions: ["v1"] },
+      { kind: "Deployment", apiVersions: ["apps/v1"] },
+      { kind: "Event", apiVersions: ["v1"] },
+    ]);
+
+    for (const registration of extension.kubeObjectMenuItems) {
+      expect(registration.components.MenuItem).toBeTypeOf("function");
+    }
+  });
+
+  it("registers the Ask AgentBridge dialog in the cluster frame", () => {
+    const extension = new AgentBridgeRendererExtension({} as never);
+
+    expect(extension.clusterFrameComponents).toHaveLength(1);
+
+    const [dialog] = extension.clusterFrameComponents;
+
+    expect(dialog.id).toBe("ask-agentbridge-dialog");
+    expect(dialog.Component).toBeTypeOf("function");
+    expect(dialog.shouldRender.get()).toBe(true);
   });
 
   it("registers both settings in one preferences block", () => {

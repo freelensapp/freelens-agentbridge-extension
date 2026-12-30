@@ -53,4 +53,44 @@ describe("getLaunchCommand", () => {
       'cd "/tmp/session" && KUBECONFIG="$KUBECONFIG" PATH="$PATH" test-cli --continue',
     );
   });
+
+  it("quotes an initial prompt as one literal argument for every provider on POSIX and Windows", () => {
+    const prompt = `- investigate "Pod" 'shop/checkout' ‘smart’ ‚low‛\n$HOME \`id\` ! ; & |\nnext line`;
+    const posixLiteral = `'- investigate "Pod" '\\''shop/checkout'\\'' ‘smart’ ‚low‛\n$HOME \`id\` ! ; & |\nnext line'`;
+    const windowsLiteral = `'- investigate "Pod" ''shop/checkout'' ‘‘smart’’ ‚‚low‛‛\n$HOME \`id\` ! ; & |\nnext line'`;
+    const posixPrefix = 'cd "/w" && KUBECONFIG="$KUBECONFIG" PATH="$PATH" ';
+    const windowsPrefix =
+      'Set-Location -LiteralPath "C:\\sessions\\prod" -ErrorAction Stop ; $fullPath = $env:Path ; Remove-Item Env:Path -ErrorAction SilentlyContinue ; [Environment]::SetEnvironmentVariable("Path", $fullPath, "Process") ; ';
+    const expected = {
+      opencode: {
+        posix: `opencode --prompt=${posixLiteral}`,
+        windows: `opencode --prompt=${windowsLiteral}`,
+      },
+      claude: {
+        posix: `claude -- ${posixLiteral}`,
+        windows: `claude -- ${windowsLiteral}`,
+      },
+      copilot: {
+        posix: `copilot -i=${posixLiteral}`,
+        windows: `copilot -i=${windowsLiteral}`,
+      },
+      codex: {
+        posix: `codex --sandbox workspace-write --ask-for-approval on-request -c sandbox_workspace_write.network_access=true -- ${posixLiteral}`,
+        windows: `codex --sandbox workspace-write --ask-for-approval on-request -c sandbox_workspace_write.network_access=true -- ${windowsLiteral}`,
+      },
+      pi: {
+        posix: `pi -- ${posixLiteral}`,
+        windows: `pi -- ${windowsLiteral}`,
+      },
+    } as const;
+
+    for (const provider of agentBridgeProviders) {
+      expect(getLaunchCommand("/w", provider.id, "posix", prompt), provider.id).toBe(
+        `${posixPrefix}${expected[provider.id].posix}`,
+      );
+      expect(getLaunchCommand("C:\\sessions\\prod", provider.id, "windows", prompt), provider.id).toBe(
+        `${windowsPrefix}${expected[provider.id].windows}`,
+      );
+    }
+  });
 });

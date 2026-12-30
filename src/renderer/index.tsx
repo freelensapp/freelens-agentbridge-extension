@@ -1,16 +1,21 @@
 import { Renderer } from "@freelensapp/extensions";
+import { computed } from "mobx";
+import { AgentBridgeIcon } from "./agentbridge-icon";
 import { AgentBridgePage } from "./agentbridge-page";
-import { withPageErrorBoundary } from "./components/error-boundary";
+import { AskAgentBridgeDialog } from "./ask-agentbridge-dialog";
+import { createAskMenuItem, deploymentAskSubject, eventAskSubject, podAskSubject } from "./ask-agentbridge-menu";
+import { askDialog } from "./ask-agentbridge-state";
+import {
+  withClusterFrameErrorBoundary,
+  withMenuItemErrorBoundary,
+  withPageErrorBoundary,
+} from "./components/error-boundary";
 import { activateIpc, deactivateIpc } from "./ipc";
 import { ExtensionSettings } from "./settings-page";
 
 const {
-  Component: { Icon },
+  K8sApi: { menuItemFor, Pod, Deployment, KubeEvent },
 } = Renderer;
-
-function AgentBridgeIcon(props: Renderer.Component.IconProps) {
-  return <Icon {...props} material="terminal" />;
-}
 
 export default class AgentBridgeRendererExtension extends Renderer.LensExtension {
   onActivate() {
@@ -18,6 +23,7 @@ export default class AgentBridgeRendererExtension extends Renderer.LensExtension
   }
 
   onDeactivate() {
+    askDialog.close();
     deactivateIpc();
   }
 
@@ -38,6 +44,22 @@ export default class AgentBridgeRendererExtension extends Renderer.LensExtension
       components: { Icon: AgentBridgeIcon },
     },
   ];
+
+  // The dialog of the Ask AgentBridge menu items, over whatever page the menu
+  // was opened on.
+  clusterFrameComponents: Renderer.LensExtension["clusterFrameComponents"] = [
+    {
+      id: "ask-agentbridge-dialog",
+      Component: () => <AskAgentBridgeDialog navigate={() => void this.navigate("agentbridge")} />,
+      shouldRender: computed(() => true),
+    },
+  ].map((registration) => withClusterFrameErrorBoundary(this, registration));
+
+  kubeObjectMenuItems: Renderer.LensExtension["kubeObjectMenuItems"] = [
+    menuItemFor(Pod, { MenuItem: createAskMenuItem(podAskSubject) }),
+    menuItemFor(Deployment, { MenuItem: createAskMenuItem(deploymentAskSubject) }),
+    menuItemFor(KubeEvent, { MenuItem: createAskMenuItem(eventAskSubject) }),
+  ].map((registration) => withMenuItemErrorBoundary(this, registration));
 
   appPreferences = [
     {

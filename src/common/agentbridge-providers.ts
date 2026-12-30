@@ -17,6 +17,14 @@ export interface EditorDefinition {
   readonly source?: string;
 }
 
+// How a provider CLI accepts an interactive initial prompt. A flag option is
+// either passed as a separate argument or joined to the flag with `=`; a
+// positional prompt follows `--` so a leading hyphen cannot be parsed as an
+// option.
+export type InitialPromptArgument =
+  | { readonly kind: "flag"; readonly flag: string; readonly form: "separate" | "joined" }
+  | { readonly kind: "positional"; readonly separator: "--" };
+
 export interface AgentBridgeProvider {
   readonly id: string;
   readonly name: string;
@@ -24,6 +32,9 @@ export interface AgentBridgeProvider {
   readonly versionArgs: readonly string[];
   readonly docsUrl: string;
   readonly launchArgs: readonly string[];
+  // Optional because a provider may not offer an interactive initial prompt;
+  // every bundled provider currently does.
+  readonly initialPrompt?: InitialPromptArgument;
   readonly editors: readonly EditorDefinition[];
   // Directories scanned to report what the workspace actually contains. Purely
   // informational: unlike `editors`, these paths are never read for content and
@@ -40,6 +51,9 @@ export const agentBridgeProviders = [
     versionArgs: ["--version"],
     docsUrl: "https://opencode.ai/docs/",
     launchArgs: [],
+    // Verified on OpenCode 2.6.7: `--prompt -foo` treats `-foo` as an option,
+    // while `--prompt=-foo` keeps it as the prompt value.
+    initialPrompt: { kind: "flag", flag: "--prompt", form: "joined" },
     editors: [
       {
         path: "AGENTS.md",
@@ -73,6 +87,9 @@ export const agentBridgeProviders = [
     versionArgs: ["--version"],
     docsUrl: "https://docs.anthropic.com/en/docs/claude-code/setup",
     launchArgs: [],
+    // Claude Code takes the initial prompt as a positional argument; `--` keeps
+    // a prompt that starts with `-` from being parsed as a flag.
+    initialPrompt: { kind: "positional", separator: "--" },
     editors: [
       {
         path: "CLAUDE.md",
@@ -107,6 +124,9 @@ export const agentBridgeProviders = [
     versionArgs: ["--version"],
     docsUrl: "https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli",
     launchArgs: [],
+    // Verified on GitHub Copilot CLI 1.0.129: `-i -foo` treats `-foo` as
+    // options, while `-i=-foo` keeps it as the prompt value.
+    initialPrompt: { kind: "flag", flag: "-i", form: "joined" },
     editors: [
       {
         path: ".github/copilot-instructions.md",
@@ -160,6 +180,7 @@ export const agentBridgeProviders = [
       "-c",
       "sandbox_workspace_write.network_access=true",
     ],
+    initialPrompt: { kind: "positional", separator: "--" },
     editors: [
       {
         path: "AGENTS.md",
@@ -205,6 +226,7 @@ export const agentBridgeProviders = [
     // executable `.pi/extensions/*.ts` below on every launch to save that one
     // keypress, which is the wrong trade for a directory the agent can write to.
     launchArgs: [],
+    initialPrompt: { kind: "positional", separator: "--" },
     editors: [
       {
         path: "AGENTS.md",
